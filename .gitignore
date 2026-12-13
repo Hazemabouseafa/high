@@ -1,0 +1,9 @@
+node_modules/
+.env*
+Access.txt
+transport.json*
+data/
+preview-*
+*.log
+Start.cmd
+road.png
