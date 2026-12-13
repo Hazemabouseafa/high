@@ -5,8 +5,8 @@ Arabic passenger reservations, fleet dispatch and vehicle dashboards.
 ## Coolify
 
 1. Grant the Coolify GitHub integration access to this private repository. Select main, Dockerfile, repository root and internal port 3080.
-2. Set an HTTPS domain. Configure PUBLIC_URL to its full origin (for example `https://rides.example.com`). Preserve the original Host header.
-3. Set ADMIN_PASSWORD as a runtime secret with at least 16 characters. The first start provisions only the admin account. Sign in with `admin` and change the password in settings. Changing the environment later does not reset existing accounts.
+2. Set an HTTPS domain and preserve the original Host header. PUBLIC_URL is optional. Set it to the HTTPS origin to restrict requests to one domain. Use GET /health on port 3080.
+3. Set ADMIN_PASSWORD as a runtime secret with at least 16 characters. Without it a new deployment starts with admin login disabled until configured and restarted. Sign in with `admin` and change the password in settings. Changing the environment later does not reset existing accounts.
 4. Mount a persistent named volume at `/data` writable by UID 1000. Use one instance and avoid overlapping writes during deployments. Back up the volume. Health endpoint is `/health`.
 5. Add vehicles and routes. Route calculation sends ordered stop coordinates to the public OSRM demo service, which has no uptime guarantee. Map tiles load from OpenStreetMap. Provide dedicated routing and tile services before high-volume use.
 

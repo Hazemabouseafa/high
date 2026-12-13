@@ -5,8 +5,10 @@ const token=()=>randomBytes(18).toString('hex')
 const hash=(p,s=token())=>s+':'+scryptSync(p,s,32).toString('hex')
 const production=process.env.NODE_ENV==='production'
 const port=Number(process.env.PORT||3080)
-const origin=new URL(process.env.PUBLIC_URL||('http://localhost:'+port))
-if(production&&origin.protocol!=='https:')throw Error('Set PUBLIC_URL to the HTTPS domain')
+const configured=process.env.PUBLIC_URL?.trim()
+const origin=production
+ ? (configured ? new URL('https://'+configured.replace(/^https?:\/\//i,'')) : null)
+ : new URL(configured||('http://localhost:'+port))
 const dir=process.env.DATA_DIR||'.'
 fs.mkdirSync(dir,{recursive:true})
 const file=dir+'/transport.json', sessions=new Map()
@@ -18,10 +20,10 @@ function save(d){
 let db
 if(fs.existsSync(file)) db=JSON.parse(fs.readFileSync(file))
 else {
- const secret=production?process.env.ADMIN_PASSWORD:token().slice(0,20)
- if(!secret||secret.length<16)throw Error('Set ADMIN_PASSWORD to at least 16 characters on first launch')
- db={users:[{name:'admin',key:hash(secret)}],trips:[],orders:[]}
+ db={users:[],trips:[],orders:[]}
  if(!production){
+ const secret=token().slice(0,20)
+ db.users.push({name:'admin',key:hash(secret)})
  const carPass=token().slice(0,16)
  db.users.push({name:'الصقر 01',cap:14,key:hash(carPass)})
  for(let i=0;i<3;i++){
@@ -33,6 +35,13 @@ else {
  }
  save(db)
 
+}
+if(production&&!db.users.some(v=>v.name==='admin')){
+ const password=process.env.ADMIN_PASSWORD
+ if(password?.length>=16){
+  db.users.unshift({name:'admin',key:hash(password)})
+  save(db)
+ }else console.warn('Admin disabled until ADMIN_PASSWORD is set to at least 16 characters and the service restarted.')
 }
 const check=(x,msg='راجع البيانات')=>{if(!x)throw Error(msg)}
 const clean=x=>typeof x==='string'&&/^[\p{L}\p{M}0-9٠-٩ ._-]{1,60}$/u.test(x.trim())?x.trim():''
@@ -112,7 +121,9 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
  if(req.url==='/health'&&req.method==='GET')return res.end('ok')
- check(req.headers.host===origin.host)
+ const host=req.headers.host
+ check(host&&(!origin||host===origin.host))
+ const expectedOrigin=origin?.origin||('https://'+host)
  if(req.url==='/events'){
  res.writeHead(200,{'Content-Type':'text/event-stream'})
  res.write(': connected\n\n');clients.add(res);res.on('close',()=>clients.delete(res));return
@@ -124,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
  return res.end(fs.readFileSync(path))
  }
  if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
- check(req.url==='/api'&&req.method==='POST'&&req.headers['content-type']==='application/json'&&req.headers.origin===origin.origin)
+ check(req.url==='/api'&&req.method==='POST'&&req.headers['content-type']==='application/json'&&req.headers.origin===expectedOrigin)
  let body=''
  req.setEncoding('utf8')
  for await(const part of req){body+=part;check(body.length<5000)}
@@ -146,5 +157,5 @@ const server=http.createServer(async(req,res)=>{
  send(data)
  }catch(e){send({error:/^[\u0600-\u06ff ]+$/.test(e.message)?e.message:'تعذّر تنفيذ الطلب'})}
 })
-server.listen(port,production?'0.0.0.0':'127.0.0.1',()=>console.log(origin.origin))
+server.listen(port,production?'0.0.0.0':'127.0.0.1',()=>console.log('Listening on port',port))
 
