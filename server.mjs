@@ -36,12 +36,16 @@ else {
  save(db)
 
 }
+const initialPasswordFile=dir+'/initial-admin.txt'
 if(production&&!db.users.some(v=>v.name==='admin')){
- const password=process.env.ADMIN_PASSWORD
- if(password?.length>=16){
-  db.users.unshift({name:'admin',key:hash(password)})
-  save(db)
- }else console.warn('Admin disabled until ADMIN_PASSWORD is set to at least 16 characters and the service restarted.')
+ let password=process.env.ADMIN_PASSWORD
+ if(!password||password.length<16){
+  password=randomBytes(24).toString('base64url')
+  fs.writeFileSync(initialPasswordFile,password+'\n',{mode:0o600})
+  console.log('Initial admin password saved in '+initialPasswordFile+'. Change it after signing in.')
+ }
+ db.users.unshift({name:'admin',key:hash(password)})
+ save(db)
 }
 const check=(x,msg='راجع البيانات')=>{if(!x)throw Error(msg)}
 const clean=x=>typeof x==='string'&&/^[\p{L}\p{M}0-9٠-٩ ._-]{1,60}$/u.test(x.trim())?x.trim():''
@@ -121,9 +125,10 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
  if(req.url==='/health'&&req.method==='GET')return res.end('ok')
- const host=req.headers.host
- check(host&&(!origin||host===origin.host))
+ const host=req.headers.host?.toLowerCase()
+ const siteMatches=host&&(!origin||host===origin.host)
  const expectedOrigin=origin?.origin||('https://'+host)
+ if(!production)check(siteMatches,'استخدم رابط التشغيل المحلي الصحيح')
  if(req.url==='/events'){
  res.writeHead(200,{'Content-Type':'text/event-stream'})
  res.write(': connected\n\n');clients.add(res);res.on('close',()=>clients.delete(res));return
@@ -135,11 +140,21 @@ const server=http.createServer(async(req,res)=>{
  return res.end(fs.readFileSync(path))
  }
  if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
- check(req.url==='/api'&&req.method==='POST'&&req.headers['content-type']==='application/json'&&req.headers.origin===expectedOrigin)
+ const read=req.url==='/api/view'&&req.method==='GET'
+ if(!read&&!(req.url==='/api'&&req.method==='POST')){
+  res.statusCode=404
+  return res.end('Not found')
+ }
+ res.setHeader('Content-Type','application/json; charset=utf-8')
+ if(!read){
+  check(req.headers['content-type']==='application/json')
+  check(siteMatches&&req.headers.origin===expectedOrigin,'تأكد من فتح رابط الموقع الآمن ومطابقة الدومين في إعدادات النشر')
+ }
  let body=''
  req.setEncoding('utf8')
  for await(const part of req){body+=part;check(body.length<5000)}
- const p=JSON.parse(body)
+ const p=read?{action:'view'}:JSON.parse(body)
+ if(read&&!siteMatches)return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
  let s=sessions.get(req.headers.cookie?.match(/(?:^|; )hs=(\w+)/)?.[1])
  if(!s||s.until<Date.now()){
  s={id:token(),user:null,until:Date.now()+86400000}
@@ -153,7 +168,11 @@ const server=http.createServer(async(req,res)=>{
  }
  const d=p.action==='view'?db:structuredClone(db)
  const data=api(d,p,s,road)
- if(d!==db){save(d);db=d;for(const client of clients)client.write("data: update\n\n")}
+ if(d!==db){
+  save(d);db=d
+  if(production&&s.user==='admin'&&p.action==='password')fs.rmSync(initialPasswordFile,{force:true})
+  for(const client of clients)client.write("data: update\n\n")
+ }
  send(data)
  }catch(e){send({error:/^[\u0600-\u06ff ]+$/.test(e.message)?e.message:'تعذّر تنفيذ الطلب'})}
 })

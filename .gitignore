@@ -1,6 +1,7 @@
 node_modules/
 .env*
 Access.txt
+initial-admin.txt
 transport.json*
 data/
 preview-*

@@ -148,7 +148,12 @@ async function run(action='view',payload={}){
  const publish=action==='trip'&&$('#trip .orange')
  if(publish){publish.disabled=true;publish.textContent='جاري حساب مسار القيادة…'}
  try{
- const d=await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action})})).json()
+ const view=action==='view'&&location.hostname!=='localhost'
+ if(!view&&location.protocol!=='https:'&&location.hostname!=='localhost'){
+  msg('افتح الموقع عبر HTTPS لتسجيل الدخول أو إرسال الحجز')
+  return
+ }
+ const d=await (await (view?fetch('/api/view',{cache:'no-store'}):fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action})}))).json()
  if(d.error){if(dialog.open)alert(d.error);else msg(d.error);return}
  if(refresh&&JSON.stringify(d)===JSON.stringify(db))return
  const changed=d.user!==db?.user
@@ -158,6 +163,7 @@ async function run(action='view',payload={}){
  if(action==='book')page='mine'
  if(action==='trip'){page='trips';localStorage.removeItem('draft')}
  dialog.close();render(!refresh)
+ if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
  if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
  }catch(e){console.error(e);msg('تعذر تحميل البيانات')}finally{busy=false;if(publish){publish.disabled=false;publish.textContent='نشر الرحلة'}}
 }
