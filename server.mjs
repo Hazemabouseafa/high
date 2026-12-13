@@ -7,7 +7,7 @@ const production=process.env.NODE_ENV==='production'
 const port=Number(process.env.PORT||3080)
 const configured=process.env.PUBLIC_URL?.trim()
 const origin=production
- ? (configured ? new URL('https://'+configured.replace(/^https?:\/\//i,'')) : null)
+ ? (configured ? new URL(/^https?:\/\//i.test(configured)?configured:'https://'+configured) : null)
  : new URL(configured||('http://localhost:'+port))
 const dir=process.env.DATA_DIR||'.'
 fs.mkdirSync(dir,{recursive:true})
@@ -127,7 +127,10 @@ const server=http.createServer(async(req,res)=>{
  if(req.url==='/health'&&req.method==='GET')return res.end('ok')
  const host=req.headers.host?.toLowerCase()
  const siteMatches=host&&(!origin||host===origin.host)
- const expectedOrigin=origin?.origin||('https://'+host)
+ const forwarded=req.headers['x-forwarded-proto']?.split(',')[0].trim()
+ const protocol=req.headers.origin?.split(':')[0]||forwarded||origin?.protocol.slice(0,-1)||'http'
+ const secure=protocol==='https'
+ const expectedOrigin=(secure?'https://':'http://')+host
  if(!production)check(siteMatches,'استخدم رابط التشغيل المحلي الصحيح')
  if(req.url==='/events'){
  res.writeHead(200,{'Content-Type':'text/event-stream'})
@@ -148,18 +151,21 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Type','application/json; charset=utf-8')
  if(!read){
   check(req.headers['content-type']==='application/json')
-  check(siteMatches&&req.headers.origin===expectedOrigin,'تأكد من فتح رابط الموقع الآمن ومطابقة الدومين في إعدادات النشر')
+  check(req.headers.origin===expectedOrigin,'تأكد من مطابقة الدومين في إعدادات النشر')
  }
  let body=''
  req.setEncoding('utf8')
  for await(const part of req){body+=part;check(body.length<5000)}
  const p=read?{action:'view'}:JSON.parse(body)
- if(read&&!siteMatches)return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
- let s=sessions.get(req.headers.cookie?.match(/(?:^|; )hs=(\w+)/)?.[1])
+ if(!siteMatches&&p.action==='view')return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
+ check(siteMatches,'تأكد من مطابقة الدومين في إعدادات النشر')
+ const cookieName=secure?'__Host-hs':'hs'
+ const id=req.headers.cookie?.split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1)
+ let s=sessions.get(id)
  if(!s||s.until<Date.now()){
  s={id:token(),user:null,until:Date.now()+86400000}
  sessions.set(s.id,s)
- res.setHeader('Set-Cookie','hs='+s.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(production?'; Secure':''))
+ res.setHeader('Set-Cookie',cookieName+'='+s.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(secure?'; Secure':''))
  }
  let road
  if(p.action==='trip'){
