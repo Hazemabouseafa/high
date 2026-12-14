@@ -1,3 +1,5 @@
+import {OAuth2Client} from 'google-auth-library'
+import {perform,migrate,view,carInfo,gpsLink} from './booking.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
@@ -47,6 +49,7 @@ if(production&&!db.users.some(v=>v.name==='admin')){
  db.users.unshift({name:'admin',key:hash(password)})
  save(db)
 }
+migrate(db)
 const check=(x,msg='راجع البيانات')=>{if(!x)throw Error(msg)}
 const clean=x=>typeof x==='string'&&/^[\p{L}\p{M}0-9٠-٩ ._-]{1,60}$/u.test(x.trim())?x.trim():''
 const count=(x,max)=>Number.isInteger(+x)&&+x>0&&+x<=max
@@ -66,7 +69,6 @@ function api(d,p,s,road){
  const admin=s.user==='admin', driver=s.user&&!admin
  const vehicle=d.users.find(v=>v.name===s.user)
  const trips=d.trips, orders=d.orders
- const available=t=>t.cap-orders.filter(o=>o.trip===t.id&&o.status!=='مرفوض').reduce((n,o)=>n+o.qty,0)
  const visible=o=>admin|| (driver?trips.some(t=>t.id===o.trip&&t.car===s.user):o.owner===s.id)
  const t=trips.find(t=>t.id===p.trip)
  const o=orders.find(o=>o.id===p.order)
@@ -74,34 +76,30 @@ function api(d,p,s,road){
  case 'login':{
   const v=d.users.find(v=>v.name===p.name)
   check(v&&typeof p.pass==='string'&&timingSafeEqual(Buffer.from(hash(p.pass,v.key.split(':')[0])),Buffer.from(v.key)),'بيانات الدخول غير صحيحة')
-  s.user=v.name;break
+  s.rider=null;s.user=v.name;break
  }
- case 'logout':s.user=null;break
+ case 'logout':s.user=null;s.rider=null;break
  case 'password':
   check(vehicle&&p.pass.length>=12);vehicle.key=hash(p.pass);break
  case 'car':
   check(admin&&clean(p.name)&&!d.users.some(v=>v.name===clean(p.name))&&count(p.cap,100)&&p.pass.length>=12)
-  d.users.push({name:clean(p.name),cap:+p.cap,key:hash(p.pass)});break
+  d.users.push({name:clean(p.name),cap:+p.cap,key:hash(p.pass)});carInfo(d.users.at(-1),p);break
  case 'trip':{
   const v=d.users.find(v=>v.name===p.car&&v.cap)
   const stops=p.stops.split(',').map(clean)
   const start=Date.parse(p.start),end=Date.parse(p.end)
-  check(admin&&v&&stops.length>=2&&stops.every(Boolean)&&new Set(stops).size===stops.length&&start>Date.now()&&end>start&&count(p.price,50000))
+  check(admin&&v?.kind==="fixed"&&v.cap===14&&stops.length>=2&&stops.every(Boolean)&&new Set(stops).size===stops.length&&start>Date.now()&&end>start&&count(p.price,50000))
   check(!trips.some(t=>t.car===v.name&&t.state!=='انتهت'&&start<t.end&&end>t.start),'العربية محجوزة في نفس الموعد')
   const points=p.points, times=p.times
   check(points.length===stops.length&&points.every(x=>Array.isArray(x)&&x.length===2&&x.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i?180:85))))
   check(times.length===stops.length&&times[0]===start&&times.at(-1)===end&&times.every((v,i)=>Number.isFinite(v)&&(!i||v>times[i-1])),'راجع ترتيب مواعيد المحطات')
   trips.push({id:token(),points,times,road,car:v.name,cap:v.cap,stops,start,end,price:+p.price,state:'مفتوحة'});break
  }
- case 'book':
-  check(!s.user&&t?.state==='مفتوحة'&&t.start>Date.now()&&count(p.qty,available(t)),'الرحلة غير متاحة أو المقاعد غير كافية')
-  check(clean(p.name)&&/^01[0125]\d{8}$/.test(p.phone)&&t.stops.includes(p.stop)&&p.stop!==t.stops.at(-1))
-  orders.unshift({id:token(),owner:s.id,trip:t.id,name:clean(p.name),phone:p.phone,stop:p.stop,qty:+p.qty,status:'قيد المراجعة'});break
  case 'accept':case 'reject':
   check(admin&&o?.status==='قيد المراجعة')
   o.status=p.action==='accept'?'مؤكد':'مرفوض';break
  case 'board':
-  check(driver&&o?.status==='مؤكد'&&visible(o)&&!o.boarded&&trips.find(x=>x.id===o.trip).state!=='انتهت')
+  check(driver&&o?.status==='مؤكد'&&visible(o)&&!o.boarded&&trips.find(x=>x.id===o.trip).state!=='انتهت'&&o.pickup!=='بانتظار السائق','راجع طلب نقطة الركوب أولا')
   o.boarded=true;break
  case 'remove':
   check(admin&&t&&!orders.some(o=>o.trip===t.id),'لا يمكن حذف رحلة لها طلبات')
@@ -111,15 +109,13 @@ function api(d,p,s,road){
   check(!orders.some(o=>o.trip===t.id&&o.status==='قيد المراجعة'),'في انتظار مراجعة الطلبات')
   t.state=t.state==='مفتوحة'?'انطلقت':'انتهت';break
  case 'view':break
- default:check(false)
+ default:perform(d,p,s)
  }
- return {user:s.user,cars:admin?d.users.slice(1).map(({name,cap})=>({name,cap})):[],
- trips:trips.filter(t=>!driver||t.car===s.user).map(t=>({...t,left:available(t)})).sort((a,b)=>a.start-b.start),
- orders:orders.filter(visible).map(({owner,...o})=>o)}
+ return view(d,s)
 }
 const clients=new Set()
 const assets={'/scene':'scene.png','/fleet':'fleet.png','/driver':'driver.png','/leaflet.css':'node_modules/leaflet/dist/leaflet.css','/leaflet.js':'node_modules/leaflet/dist/leaflet.js','/icons':'node_modules/lucide/dist/umd/lucide.min.js','/app.js':'app.js','/alex':'node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2','/logo':'logo.jpg','/gsap':'node_modules/gsap/dist/gsap.min.js','/scroll':'node_modules/gsap/dist/ScrollTrigger.min.js','/font':'node_modules/@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2','/style':'style.css'}
-Object.assign(assets,{'/coast':'coast.png','/cinema.js':'cinema.js','/three.core.js':'node_modules/three/build/three.core.js'})
+Object.assign(assets,{'/features.js':'features.js','/features.css':'features.css','/services':'services.png','/coast':'coast.png','/cinema.js':'cinema.js','/three.core.js':'node_modules/three/build/three.core.js'})
 const server=http.createServer(async(req,res)=>{
  const send=x=>res.end(JSON.stringify(x))
  res.setHeader('Cache-Control','no-store')
@@ -128,7 +124,7 @@ const server=http.createServer(async(req,res)=>{
  const host=req.headers.host?.toLowerCase()
  const siteMatches=host&&(!origin||host===origin.host)
  const forwarded=req.headers['x-forwarded-proto']?.split(',')[0].trim()
- const protocol=req.headers.origin?.split(':')[0]||forwarded||origin?.protocol.slice(0,-1)||'http'
+ const protocol=req.headers.origin?.split(':')[0]||forwarded||origin?.protocol.slice(0,-1)||(production?'https':'http')
  const secure=protocol==='https'
  const expectedOrigin=(secure?'https://':'http://')+host
  if(!production)check(siteMatches,'استخدم رابط التشغيل المحلي الصحيح')
@@ -138,12 +134,14 @@ const server=http.createServer(async(req,res)=>{
  }
  if(Object.hasOwn(assets,req.url)){
  const path=assets[req.url]
- res.setHeader('Content-Type',({'/alex':'font/woff2','/leaflet.css':'text/css','/scene':'image/png','/driver':'image/png','/fleet':'image/png','/font':'font/woff2','/logo':'image/jpeg','/style':'text/css'})[req.url]||'application/javascript')
+ res.setHeader('Content-Type',({'/features.css':'text/css','/services':'image/png','/alex':'font/woff2','/leaflet.css':'text/css','/scene':'image/png','/driver':'image/png','/fleet':'image/png','/font':'font/woff2','/logo':'image/jpeg','/style':'text/css'})[req.url]||'application/javascript')
  if(req.url==='/coast')res.setHeader('Content-Type','image/png')
  return res.end(fs.readFileSync(path))
  }
  if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
- const read=req.url==='/api/view'&&req.method==='GET'
+ const google=req.url.startsWith('/auth/google')&&req.method==='GET'
+ const track=req.url.startsWith('/track/')&&req.method==='GET'
+ const read=google||track||req.url==='/api/view'&&req.method==='GET'
  if(!read&&!(req.url==='/api'&&req.method==='POST')){
   res.statusCode=404
   return res.end('Not found')
@@ -157,7 +155,7 @@ const server=http.createServer(async(req,res)=>{
  req.setEncoding('utf8')
  for await(const part of req){body+=part;check(body.length<5000)}
  const p=read?{action:'view'}:JSON.parse(body)
- if(!siteMatches&&p.action==='view')return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
+ if(!siteMatches&&!google&&!track&&p.action==='view')return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
  check(siteMatches,'تأكد من مطابقة الدومين في إعدادات النشر')
  const cookieName=secure?'__Host-hs':'hs'
  const id=req.headers.cookie?.split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1)
@@ -165,7 +163,33 @@ const server=http.createServer(async(req,res)=>{
  if(!s||s.until<Date.now()){
  s={id:token(),user:null,until:Date.now()+86400000}
  sessions.set(s.id,s)
- res.setHeader('Set-Cookie',cookieName+'='+s.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(secure?'; Secure':''))
+ res.setHeader('Set-Cookie',cookieName+'='+s.id+'; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400'+(secure?'; Secure':''))
+ }
+ s.safe=secure||!production
+ if(track){
+  const url=gpsLink(db,s,req.url.slice(7))
+  if(!url){res.statusCode=403;return res.end('رابط التتبع غير متاح الآن')}
+  res.writeHead(302,{Location:url,'Referrer-Policy':'no-referrer'});return res.end()
+ }
+ if(google){
+  const redirect=path=>{res.writeHead(302,{Location:path,'Referrer-Policy':'no-referrer'});res.end()}
+  if(!s.safe||!db.google)return redirect('/?auth=setup')
+  const {clientId,secret}=db.google
+  const client=new OAuth2Client(clientId,secret,expectedOrigin+'/auth/google/callback')
+  if(req.url==='/auth/google'){
+   s.state=token();s.expire=Date.now()+600000
+   return redirect(client.generateAuthUrl({scope:['openid','email','profile'],state:s.state,prompt:'select_account'}))
+  }
+  try{
+   const params=new URL(req.url,expectedOrigin).searchParams
+   check(s.state&&s.state===params.get('state')&&s.expire>Date.now());delete s.state
+   const {tokens}=await client.getToken(params.get('code'))
+   const ticket=await client.verifyIdToken({idToken:tokens.id_token,audience:clientId})
+   const g=ticket.getPayload()
+   check(g.email_verified&&g.sub)
+   s.user=null;s.rider={id:g.sub,name:clean(g.name)||'راكب',email:g.email}
+   return redirect('/?auth=ok')
+  }catch{return redirect('/?auth=failed')}
  }
  let road
  if(p.action==='trip'){

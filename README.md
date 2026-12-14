@@ -15,3 +15,13 @@ The JSON store contains passenger information. Restrict access to backups. Sessi
 ## Local
 
 Use Node.js 22, run `npm ci` and `npm start`, then open http://localhost:3080. Local first run creates demo trips and private initial credentials in Access.txt. Never commit local state.
+
+## Rider accounts and tracking
+
+Under admin settings register the exact Google OAuth callback shown on screen as an authorized redirect URI for a Web application. Enter its client ID and secret in the application on HTTPS or localhost. Google sign-in is mandatory for bookings. Never commit credentials. Keep the data volume private. It stores the OAuth secret, iTrack sharing URLs, passenger details and saved pickup coordinates. Live location updates are held in memory and expire after 90 seconds without a refresh.
+
+Only the administrator can update an iTrack URL and expiry. Confirmed riders can open the external tracking page starting one hour before departure through the scheduled end of their ride. External share links already opened are subject to iTrack's own lifetime and revocation. Stop sharing on iTrack itself if needed.
+
+The fixed route vehicle layout has 14 passenger seats. Each selected seat has its own passenger name and can be reserved again after the preceding rider's drop-off. Old orders that did not specify seats receive sequential seat assignments, using the original contact name. Check existing bookings before dispatch.
+
+Use npm test to run the application checks.

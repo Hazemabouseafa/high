@@ -49,63 +49,73 @@ function drawMap(el,t,pick){
  dot.bindTooltip(n,{permanent:!i||i===pairs.length-1,direction:i?'top':'bottom',offset:[0,i?-9:9]})})
 }
 function home(){
- let list=openTrips(),from=unique(list.flatMap(t=>t.stops.slice(0,-1))),to=unique(list.map(t=>t.stops.at(-1)))
- let f=filter.from||from[0],end=filter.to||to[0],t=list.find(x=>x.stops.slice(0,-1).includes(f)&&x.stops.at(-1)===end&&(!filter.day||day(x.start)===filter.day))||list[0]
- return `<div class="stage"><div class="photo"></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('results',lang?'Trips':'الرحلات','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${B('login',lang?'Staff':'دخول الطاقم','headset')}</nav>${B('lang',lang?'عربي':'EN')}</header>
+ let list=openTrips(),from=unique(list.flatMap(t=>t.stops.slice(0,-1))),to=unique(list.flatMap(t=>t.stops.slice(1)))
+ let f=filter.from||from[0],end=filter.to||list[0]?.stops.at(-1),t=list.find(x=>x.stops.slice(0,-1).includes(f)&&x.stops.at(-1)===end&&(!filter.day||day(x.start)===filter.day))||list[0]
+ return `<div class="stage"><div class="photo"></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${B('login',lang?'Staff':'دخول الطاقم','headset')}</nav>${B('lang',lang?'عربي':'EN')}</header>
  <div class="copy"><h1>${lang?'Your journey<br>starts <em>here.</em>':'مشوارك يبدأ<br>من <em>هنا.</em>'}</h1><p>${lang?'Choose a stop and reserve your seat.':'اختار محطتك واحجز مقعدك في الرحلة المناسبة.'}</p></div>
- <form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
- ${inp('day',I('calendar-days')+(lang?'Travel date':'تاريخ الرحلة'),'date','value="'+(filter.day||day(t?.start||Date.now()))+'"')} ${submit(lang?'Find a trip':'بحث عن رحلة','arrow-right')}</form>${B('down','','chevron-down','down')}</div>
- <section id="routes"><div class="row"><h2>خريطة الرحلات</h2>${B('results','كل الرحلات','arrow-left','blue')}</div><div class="split">${t?mapEl(t):''}<div>${list.slice(0,3).map(card).join('')||empty}</div></div></section>`
+ ${!list.length?'<div id="search" class="blankSearch">'+services()+'</div>':`<form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
+ ${inp('day',I('calendar-days')+(lang?'Travel date':'تاريخ الرحلة'),'date','value="'+(filter.day||day(t?.start||Date.now()))+'"')} ${submit(lang?'Find a trip':'بحث عن رحلة','arrow-right')}</form>`}${B('down','','chevron-down','down')}</div>
+ <section id="routes">${services()}<div class="row"><h2>خريطة الرحلات</h2>${B('results','كل الرحلات','arrow-left','blue')}</div><div class="split">${t?mapEl(t):''}<div>${list.slice(0,3).map(card).join('')||empty}</div></div></section>`
 }
 const empty='<p class="box">لا توجد بيانات حاليًا</p>'
 function card(t){
- const from=t.stops.includes(filter.from)?filter.from:t.stops[0]
- return `<article class="box"><small>${date(t.start)} · ${t.car} ${t.demo?' · تجريبي':''}</small><div class="row"><div><b>${time(t.times?.[t.stops.indexOf(from)]||t.start)}</b><small>${from}</small></div><div class="rail">${I('bus-front')}</div><div><b>${time(t.end)}</b><small>${t.stops.at(-1)}</small></div></div><div class="row dashed">${t.left?B('book','اختيار','chevron-left','orange',t.id):'مكتملة'}<span>${I('armchair')} ${t.left} متاحة</span><b>${t.price} ج.م</b></div></article>`
+ const from=t.stops.slice(0,-1).includes(filter.from)?filter.from:t.stops[0]
+ const to=t.stops.indexOf(filter.to)>t.stops.indexOf(from)?t.stops.indexOf(filter.to):t.stops.length-1
+ const left=seatInfo(t,t.stops.indexOf(from),to).filter(x=>!x).length
+ return `<article class="box"><small>${date(t.start)} · ${t.car} ${t.demo?' · تجريبي':''}</small><div class="row"><div><b>${time(t.times?.[t.stops.indexOf(from)]||t.start)}</b><small>${from}</small></div><div class="rail">${I('bus-front')}</div><div><b>${t.times?time(t.times[to]):to===t.stops.length-1?time(t.end):"محطة"}</b><small>${t.stops[to]}</small></div></div><div class="row dashed">${left?B('book','اختيار','chevron-left','orange',t.id):'مكتملة'}<span>${I('armchair')} ${left} متاحة</span><b>${t.price} ج.م</b></div></article>`
 }
 function client(){
- let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.at(-1)===filter.to&&day(x.start)===filter.day)
+ let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.indexOf(filter.to)>x.stops.indexOf(filter.from)&&day(x.start)===filter.day)
  let head=`<header>${B('home','','house')}${brand}${B('login','','user-round')}</header>`
  if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم السيارة أو admin')}${pass}${submit('دخول','log-in')}</form></div></div>`
  let body=''
+ if(page==="services")body="<h2>منين تحب تبدأ؟</h2>"+services()+(db.rider?B("mine","رحلاتي","ticket","blue"):googlePanel())
+ if(page==="private")body=privateForm()
  if(page==='results')body=`<h2>الرحلات المتاحة</h2><div class="row ice">${filter.day?filter.from+' ← '+filter.to+' · '+date(Date.parse(filter.day+'T12:00')):'كل المواعيد'}${B('home','تعديل البحث','pencil','outline')}</div>${l.map(card).join('')||'مفيش رحلة مطابقة. '+B('all','عرض كل الرحلات')}`
- if(page==='book')body=t?`<h2>تفاصيل الحجز</h2><form class="box" id="book"><div class="ice">${t.stops.map((s,i)=>`<div class="row"><strong>${I('map-pin')} ${s}</strong>${t.times?time(t.times[i]):i===0?time(t.start):i===t.stops.length-1?time(t.end):''}</div>`).join('')}</div><div class="row"><b>${t.car}</b><div class="van"></div></div>${sel('stop','محطة الركوب',t.stops.slice(0,-1),filter.from)}${inp('name','الاسم الكامل')}${inp('phone','رقم الموبايل','tel','pattern="01[0125][0-9]{8}" placeholder="01xxxxxxxxx"')}<div class="row">عدد المقاعد ${B('plus','','plus')}<input name="qty" value="1" type="number" min="1" max="${t.left}" readonly>${B('minus','','minus')}</div><div class="row ice">الإجمالي <b id="total">${t.price} ج.م</b></div>${submit('إرسال طلب الحجز','calendar-check')}</form>${B('results','العودة للرحلات')}`:empty
- if(page==='mine')body='<h2>حجوزاتي</h2>'+ (db.orders.map(o=>{let t=trip(o.trip);return `<div class="ticket"><h2>${I(pending(o)?'clock':'ticket')} ${o.boarded?'تم الصعود':o.status}</h2>رقم الطلب HS-${o.id.slice(0,6)}<h3>${o.stop} ← ${t.stops.at(-1)}</h3><div class="row">${date(t.start)} · ${time(t.times?.[t.stops.indexOf(o.stop)]||t.start)}<span>${t.car}</span></div><div class="row">${o.qty} مقعد <b>${o.qty*t.price} ج.م</b></div>${B('details','تفاصيل المحطة','map-pin','outline',t.id)}</div>${mapEl(t)}`}).join('')||empty)
+ if(page==='book')body=t?booking(t):empty
+ if(page==='mine')body=mine()
  return head+'<section class="narrow">'+body+'</section>'
 }
 const pass=inp('pass','كلمة المرور','password','minlength="12"')
 
 function status(o){return `<span class="pill ${pending(o)?'wait':o.status==='مرفوض'?'bad':''}">${o.boarded?'تم الصعود':o.status}</span>`}
-const titles={dash:'نظرة عامة',trips:'الرحلات',orders:'طلبات الحجز',cars:'السيارات',settings:'الإعدادات',add:'إضافة رحلة'}
+const titles={seating:'توزيع المقاعد',quotes:'الرحلات الخاصة',dash:'نظرة عامة',trips:'الرحلات',orders:'طلبات الحجز',cars:'السيارات',settings:'الإعدادات',add:'إضافة رحلة'}
 function ops(){
  const {orders,trips,cars}=db,t=trip(chosen)||trips.find(t=>t.state!=='انتهت')||trips[0],today=trips.filter(x=>day(x.start)===day(Date.now()))
- const table=`<div class="box scroll"><h3>${I('tickets')} أحدث طلبات الحجز</h3><table><thead><tr>${['رقم الطلب','الراكب','المسار','السيارة','الموعد','الحالة','الإجراءات'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${orders.map(o=>{const x=trip(o.trip);return `<tr><td>HS-${o.id.slice(0,6)}</td><td>${o.name}<small>${o.phone} · ${o.qty} مقعد</small></td><td>${o.stop} ← ${x.stops.at(-1)}</td><td>${x.car}</td><td>${date(x.start)} · ${time(x.start)}</td><td>${status(o)}</td><td>${pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):'—'}</td></tr>`}).join('')}</tbody></table>${orders.length?'':'لا توجد طلبات بعد'}</div>`
+ const table=`<div class="box scroll"><h3>${I('tickets')} أحدث طلبات الحجز</h3><table><thead><tr>${['رقم الطلب','الراكب','المسار','السيارة','الموعد','الحالة','الإجراءات'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${orders.map(o=>{const x=trip(o.trip);return `<tr><td>HS-${o.id.slice(0,6)}<small>${o.seats?.map(num).join(' · ')||''}</small></td><td>${o.name}<small>${o.phone} · ${o.qty} مقعد</small></td><td>${o.stop} ← ${x.stops[o.to]||x.stops.at(-1)}</td><td>${x.car}</td><td>${date(x.start)} · ${time(x.start)}</td><td>${status(o)}</td><td>${orderButtons(o)}${pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):'—'}</td></tr>`}).join('')}</tbody></table>${orders.length?'':'لا توجد طلبات بعد'}</div>`
  const list=`<div class="box"><h3>${I('bus')} الرحلات المجدولة</h3>${trips.map(x=>`<div class="departure"><button data-a="focus" data-id="${x.id}" class="row ${t===x?'ice':''}"><span>${x.car} · ${path(x)}<small>${date(x.start)} | ${time(x.start)} · ${x.state} ${x.demo?'· تجريبي':''}</small></span><span>${x.cap-x.left} / ${x.cap}<progress value="${x.cap-x.left}" max="${x.cap}"></progress></span></button>${page==='trips'&&!orders.some(o=>o.trip===x.id)?B('remove','حذف','trash','red',x.id):''}</div>`).join('')}</div>`
  let content=page==='dash'?`<div class="stats">${[['رحلات اليوم',today.length,'bus'],['طلبات جديدة',orders.filter(pending).length,'ticket'],['المقاعد المحجوزة',orders.reduce((n,o)=>n+(o.status==='مؤكد'?o.qty:0),0),'armchair']].map(([s,n,i])=>`<div class="box row"><div>${s}<strong>${n}</strong></div>${I(i)}</div>`).join('')}</div><div class="split">${list}${t?mapEl(t):empty}</div>${table}`:page==='orders'?table:page==='trips'?list:page==='cars'?B('car','إضافة سيارة','plus','blue')+cars.map(c=>`<div class="box row"><b>${c.name}</b>${c.cap} مقعد<div class="van"></div></div>`).join(''):page==='add'?editor():B('password','تغيير كلمة المرور','lock')
- return `<div class="ops"><aside>${brand}${['dash','trips','orders','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell')}<span>مدير التشغيل</span></div>${content}</section></div>`
+ if(page==='seating')content=manifest()
+ if(page==='quotes')content=privateList()
+ if(page==='settings')content=settings()
+ if(page==='cars')content=fleet()
+ if(page==='dash'&&t)content=B('seating','مقاعد '+t.car,'armchair','blue',t.id)+content
+ return `<div class="ops"><aside>${brand}${['dash','trips','orders','seating','quotes','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','armchair','banknote','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell')}<span>مدير التشغيل</span></div>${content}</section></div>`
 }
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 function editor(){
- const e=edit, c=db.cars.find(v=>v.name===e.car)||db.cars[0]
- return `<form id="trip" class="split"><div class="box"><h3>① المسار</h3><input readonly value="${safe(e.rows[0].n)} ← ${safe(e.rows.at(-1).n)}"><h3>② ترتيب المحطات</h3><datalist id="stations">${options(Object.keys(points))}</datalist>${e.rows.map((r,i)=>`<div class="station" data-num="${i}"><input required list="stations" name="n" placeholder="اسم المحطة" value="${safe(r.n)}"><input type="time" required name="at" value="${safe(r.at)}">${B('pin','','map-pin',r.p||points[r.n]?'blue':'',i)}${i?B('up','','arrow-up','',i):''}${e.rows.length>2?B('deleteStop','','x','',i):''}</div>`).join('')}${B('insert','إضافة محطة','plus','outline')}<div class="row">${inp('date','③ تاريخ الرحلة','date','value="'+e.date+'"')}${inp('price','④ سعر المقعد','number','min="1" value="'+e.price+'"')}</div>${sel('car','⑤ اختيار السيارة',db.cars.map(v=>v.name),c.name)}</div>
+ const e=edit, fixed=db.cars.filter(v=>v.kind==='fixed'),c=fixed.find(v=>v.name===e.car)||fixed[0]
+ return `<form id="trip" class="split"><div class="box"><h3>① المسار</h3><input readonly value="${safe(e.rows[0].n)} ← ${safe(e.rows.at(-1).n)}"><h3>② ترتيب المحطات</h3><datalist id="stations">${options(Object.keys(points))}</datalist>${e.rows.map((r,i)=>`<div class="station" data-num="${i}"><input required list="stations" name="n" placeholder="اسم المحطة" value="${safe(r.n)}"><input type="time" required name="at" value="${safe(r.at)}">${B('pin','','map-pin',r.p||points[r.n]?'blue':'',i)}${i?B('up','','arrow-up','',i):''}${e.rows.length>2?B('deleteStop','','x','',i):''}</div>`).join('')}${B('insert','إضافة محطة','plus','outline')}<div class="row">${inp('date','③ تاريخ الرحلة','date','value="'+e.date+'"')}${inp('price','④ سعر المقعد','number','min="1" value="'+e.price+'"')}</div>${sel('car','⑤ اختيار السيارة',fixed.map(v=>v.name),c.name)}</div>
  <div class="box preview"><h2>معاينة الرحلة</h2><div class="van"></div><h2>${c.name}</h2>${c.cap} مقعد<div class="box" id="preview"></div><h3>استقبال الطلبات</h3><p>✓ لوحة المدير</p><p>✓ لوحة سيارة ${c.name}</p>${submit('نشر الرحلة','send')}${B('draft','حفظ كمسودة','save','outline')}</div></form>`
 }
 function driver(){
  const ts=db.trips,t=trip(chosen)||ts.find(x=>x.state!=='انتهت')||ts[0],orders=db.orders.filter(o=>o.trip===t?.id),count=db.orders.filter(pending).length
  const head=`<header>${B('menu','','menu')}<b>${I('bus')} ${db.user}</b>${B('alerts',count,'bell')}</header>`
- if(!t)return head+empty
+ if(page==='seating')return head+'<section class="narrow">'+B('drive','رحلات السيارة','arrow-right','blue',chosen)+manifest()+'</section>'
+ if(!t)return head+'<section class="narrow">'+privateList()+'</section>'
  let list=page==='manifest'
  return head+`<section class="narrow"><h2>${I(list?'users':'calendar-days')} ${list?'قائمة الركاب':'رحلات السيارة'}</h2><select id="choose">${ts.map(x=>`<option value="${x.id}" ${t===x?'selected':''}>${date(x.start)} · ${time(x.start)} · ${path(x)}</option>`).join('')}</select>${list?'':mapEl(t)}
  <div class="row ice"><b>${path(t)}</b>${time(t.start)} · ${t.state}</div>
- ${orders.filter(o=>list?o.status==='مؤكد':pending(o)).map(o=>`<div class="box">${list?'':'<strong class="alert">طلب حجز جديد</strong>'}<div class="row"><div><b>${o.name}</b><small>HS-${o.id.slice(0,6)} · ${o.stop} · ${o.qty} مقعد</small>${status(o)}</div><a href="tel:${o.phone}">${I('phone')}</a>${list&&!o.boarded&&t.state!=='انتهت'?B('board','تسجيل الصعود','check','orange',o.id):''}</div></div>`).join('')|| (list?empty:'')}
+ ${rideTools(t)}${orders.filter(o=>list?o.status==='مؤكد':pending(o)).map(o=>`<div class="box">${list?'':'<strong class="alert">طلب حجز جديد</strong>'}<div class="row"><div><b>${o.name}</b><small>HS-${o.id.slice(0,6)} · ${o.stop} · مقاعد ${o.seats.map(num)}</small>${status(o)}</div><a href="tel:${o.phone}">${I('phone')}</a>${list&&!o.boarded&&t.state!=='انتهت'?B('board','تسجيل الصعود','check','orange',o.id):''}</div></div>`).join('')|| (list?empty:'')}
  ${B(list?'drive':'manifest',list?'عرض الخريطة':'قائمة الركاب','users','blue',t.id)}
- ${t.state!=='انتهت'?B('advance',t.state==='مفتوحة'?'بدء الرحلة':'إنهاء الرحلة','play','navy',t.id):''}</section>`
+ ${t.state!=='انتهت'?B('advance',t.state==='مفتوحة'?'بدء الرحلة':'إنهاء الرحلة','play','navy',t.id):''}${privateList()}</section>`
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 function icons(){lucide.createIcons()}
 function render(reset=true){
  anim?.revert();maps.forEach(m=>m.remove());maps=[]
  if(reset)window.scrollTo(0,0)
- root.innerHTML=db.user?admin()?ops():driver():page==='home'?home():client()
+ root.innerHTML=page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
  icons()
  if($('.stage')&&!reduced&&$('#routes .map')){
  const wrap=document.createElement('div')
@@ -114,7 +124,7 @@ function render(reset=true){
  $('.stage').append(wrap)
  }
  document.querySelectorAll('[data-map]').forEach(el=>drawMap(el,trip(el.dataset.map)))
- if(page==='add')sync()
+ afterFeatures();if(page==='add')sync()
  anim=gsap.context(()=>{
  if(reduced)return
  if($('.stage')){
@@ -143,7 +153,7 @@ function sync(){
 }
 async function run(action='view',payload={}){
  const refresh=action==='view'&&db
- if(busy||refresh&&(dialog.open||['book','login','add'].includes(page)||document.activeElement.closest('form'))){if(refresh)queued=true;return}
+ if(busy||refresh&&(dialog.open||['book','login','add','private','settings'].includes(page)||document.activeElement.closest('form'))){if(refresh)queued=true;return}
  busy=true;queued=false
  const publish=action==='trip'&&$('#trip .orange')
  if(publish){publish.disabled=true;publish.textContent='جاري حساب مسار القيادة…'}
@@ -151,12 +161,14 @@ async function run(action='view',payload={}){
  const d=await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action})})).json()
  if(d.error){if(dialog.open)alert(d.error);else msg(d.error);return}
  if(refresh&&JSON.stringify(d)===JSON.stringify(db))return
- const changed=d.user!==db?.user
+ const changed=d.user!==db?.user||d.rider?.id!==db?.rider?.id
  db=d
  for(let t of db.trips)t.points?.forEach((p,i)=>points[t.stops[i]]??=p)
  if(changed||action==='logout'){page=d.user?admin()?'dash':'drive':'home';chosen='';filter={}}
- if(action==='book')page='mine'
+ if(['book','editBooking','private'].includes(action))page=admin()?(action==='private'?'quotes':'orders'):'mine'
+ if(action==='view'&&!refresh&&location.search.includes('auth=')){page='mine';history.replaceState(null,'','/');if(!d.rider)msg('تعذر تسجيل الدخول راجع إعدادات جوجل')}
  if(action==='trip'){page='trips';localStorage.removeItem('draft')}
+ if(action==='share'){if(page==='mine')render(false);return}
  dialog.close();render(!refresh)
  if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
  if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
@@ -168,18 +180,18 @@ document.onclick=e=>{
  const {a,id}=b.dataset,i=+id
  if(a==='close')return dialog.close()
  dialog.close()
+ if(specialClick(a,id))return
  if(a==='lang'){lang=!lang;return render()}
  if(a==='swap'){let f=$('#search'),x=f.from.value,y=f.to.value,t=openTrips().find(t=>t.stops.slice(0,-1).includes(y)&&t.stops.at(-1)===x);if(!t)return msg('لا تتوفر رحلة عكسية');filter={from:y,to:x,day:day(t.start)};return render(false)}
  if(a==='down'){const ride=ScrollTrigger.getById('ride');return ride?window.scrollTo({top:ride.end,behavior:'smooth'}):$('#routes').scrollIntoView({behavior:'smooth'})}
  if(a==='all'||a==='results'&&page==='home'){filter={};return go('results')}
- if(a==='plus'||a==='minus'){let q=$('[name=qty]');a==='plus'?q.stepUp():q.stepDown();$('#total').textContent=q.value*trip(chosen).price+' ج.م';return}
  if(a==='details'){let t=trip(id);return pop(t.stops.map((s,k)=>`<p>${I('map-pin')} ${s} ${coords(t)[k]?'<a target="_blank" rel="noopener" href="https://maps.google.com/?q='+coords(t)[k].join(',')+'">فتح الخريطة</a>':''}</p>`).join(''))}
  if(a==='menu')return pop(B('password','تغيير كلمة المرور','lock')+B('logout','خروج','log-out'))
  if(a==='alerts'){let o=db.orders.find(pending);return o?go('drive',o.trip):msg('لا توجد طلبات جديدة')}
- if(a==='car'||a==='password')return pop(`<form id="${a}">${a==='car'?inp('name','اسم السيارة')+inp('cap','عدد المقاعد','number','min=1 max=100'):''}${pass}<small>١٢ حرفًا على الأقل</small>${submit('حفظ')}</form>`)
+ if(a==='password')return pop(`<form id="${a}">${a==='car'?inp('name','اسم السيارة')+inp('cap','عدد المقاعد','number','min=1 max=100'):''}${pass}<small>١٢ حرفًا على الأقل</small>${submit('حفظ')}</form>`)
  if(a==='focus'){chosen=id;return page==='dash'?render(false):go('dash',id)}
  if(a==='add'){
- if(!db.cars.length)return go('cars')
+ if(!db.cars.some(v=>v.kind==='fixed')){go('cars');return msg('أضف سيارة خط ثابت بسعة أربعة عشر مقعدا')}
  edit=JSON.parse(localStorage.getItem('draft'))||{date:day(Date.now()+86400000),price:180,car:db.cars[0].name,rows:[{n:'رمسيس',at:'07:00'},{n:'سموحة',at:'10:00'}]}
  }
  if(a==='draft'){sync();localStorage.setItem('draft',JSON.stringify(edit));return msg('تم حفظ المسودة على الجهاز')}
@@ -196,19 +208,28 @@ document.onclick=e=>{
 }
 document.oninput=e=>{if(e.target.closest('#trip'))sync()}
 document.onchange=e=>{
+ if(e.target.id==='leg'){segment=+e.target.value;return render(false)}
+ if(e.target.id==='busTrip'){chosen=e.target.value;segment=0;return render(false)}
+ if(['fromStop','toStop'].includes(e.target.name)){
+ const t=trip(chosen),f=seatForm
+ f.from=t.stops.indexOf($('[name=fromStop]').value);f.to=t.stops.indexOf($('[name=toStop]').value)
+ if(f.to<=f.from)f.to=t.stops.length-1
+ $('[name=toStop]').innerHTML=options(t.stops.slice(f.from+1),t.stops[f.to])
+ f.seats=[];redrawSeats();return
+ }
  if(e.target.id==='choose')go(page,e.target.value)
- if(e.target.name==='car'){sync();render(false)}
- if(['from','to'].includes(e.target.name)){let f=$('#search'),t=openTrips().find(x=>x.stops.slice(0,-1).includes(f.from.value)&&x.stops.at(-1)===f.to.value);if(t)f.day.value=day(t.start)}
+ if(e.target.name==='car'&&e.target.closest('#trip')){sync();render(false)}
+ if(['from','to'].includes(e.target.name)){let f=$('#search'),t=openTrips().find(x=>x.stops.slice(0,-1).includes(f.from.value)&&x.stops.indexOf(f.to.value)>x.stops.indexOf(f.from.value));if(t)f.day.value=day(t.start)}
  if(e.target.closest('#search')){
   const f=$('#search'),p=Object.fromEntries(new FormData(f))
-  const t=openTrips().find(x=>x.stops.slice(0,-1).includes(p.from)&&x.stops.at(-1)===p.to&&day(x.start)===p.day)
+  const t=openTrips().find(x=>x.stops.slice(0,-1).includes(p.from)&&x.stops.indexOf(p.to)>x.stops.indexOf(p.from)&&day(x.start)===p.day)
   if(t){filter=p;if(t.id!==$('#routes .map')?.dataset.map)render(false)}
  }
 }
 document.onsubmit=e=>{
  e.preventDefault();let f=e.target,p=Object.fromEntries(new FormData(f))
+ if(specialSubmit(f,p))return
  if(f.id==='search'){filter=p;return go('results')}
- if(f.id==='book')p.trip=chosen
  if(f.id==='trip'){
  sync();let r=edit.rows,ps=r.map(x=>x.p||points[x.n])
  if(ps.includes(undefined)||ps.includes(null))return msg('حدد موقع المحطة الجديدة من زر الدبوس')

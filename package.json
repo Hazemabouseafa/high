@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node --check server.mjs && node --check app.js && node --check cinema.js",
+    "test": "node --check server.mjs && node --check app.js && node --check features.js && node --check cinema.js && node --test booking.test.mjs",
     "start": "node server.mjs"
   },
   "keywords": [],
@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource-variable/alexandria": "^5.3.1",
     "@fontsource-variable/cairo": "^5.3.1",
+    "google-auth-library": "^10.9.1",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "lucide": "^1.91.0",
