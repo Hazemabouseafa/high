@@ -10,7 +10,7 @@ const submit=(s,i='arrow-left')=>`<button class="orange">${s} ${I(i)}</button>`
 const unique=a=>Array.from(new Set(a)),day=t=>new Date(+t).toLocaleDateString('sv-SE'),date=t=>new Date(+t).toLocaleDateString('ar-EG-u-nu-latn',{month:'long',day:'numeric'}),time=t=>new Date(+t).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})
 const path=t=>t.stops[0]+' ← '+t.stops.at(-1)
 const openTrips=()=>db.trips.filter(t=>t.start>Date.now()&&t.state==='مفتوحة')
-const staffEntry=location.pathname.replace(/\/$/,'')==='/staff'
+const staffEntry=location.pathname.replace(/\/$/,'').toLowerCase()==='/staff'
 function riderEntry(compact=false){
  if(db.rider)return B('mine',compact?'':lang?'My account':'حسابي','user-round')
  return B('googleLogin',compact?'':lang?'Sign in with Google':'دخول بجوجل','log-in')
@@ -72,7 +72,7 @@ function card(t){
 function client(){
  let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.indexOf(filter.to)>x.stops.indexOf(filter.from)&&day(x.start)===filter.day)
  let head=`<header>${B('home','','house')}${brand}${riderEntry(true)}</header>`
- if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم المستخدم أو اسم السيارة')}${pass}${submit('دخول','log-in')}</form></div></div>`
+ if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم المستخدم أو اسم السيارة','text','autocomplete="username"')}${loginPass}${submit('دخول','log-in')}</form></div></div>`
  let body=''
  if(page==="services")body="<h2>منين تحب تبدأ؟</h2>"+services()+(db.rider?B("mine","رحلاتي","ticket","blue"):googlePanel())
  if(page==="private")body=privateForm()
@@ -81,6 +81,7 @@ function client(){
  if(page==='mine')body=mine()
  return head+'<section class="narrow">'+body+'</section>'
 }
+const loginPass=inp('pass','كلمة المرور','password','autocomplete="current-password"')
 const pass=inp('pass','كلمة المرور','password','minlength="12"')
 
 function status(o){return `<span class="pill ${pending(o)?'wait':o.status==='مرفوض'?'bad':''}">${o.boarded?'تم الصعود':o.status}</span>`}

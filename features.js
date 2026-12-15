@@ -15,7 +15,7 @@ function settings(){
  <label>كلمة المرور الحالية<input type="password" name="current" autocomplete="current-password" required></label>
  <label>كلمة المرور الجديدة<input type="password" name="pass" autocomplete="new-password" minlength="12" required></label>
  <label>تأكيد كلمة المرور الجديدة<input type="password" name="confirm" autocomplete="new-password" minlength="12" required></label>
- <p>استخدم ١٢ حرفًا على الأقل. بعد الحفظ هيتوقف الدخول المؤقت وهتخرج من باقي الأجهزة.</p>
+ <p>استخدم ١٢ حرفًا على الأقل. بعد الحفظ هتخرج من باقي الأجهزة.</p>
  ${submit('حفظ كلمة المرور','lock')}</form><form class="box" id="itrackConfig"><h2>تتبع السيارات · iTrack</h2><p>${db.itrackReady?'تم حفظ الحساب · راجع حالة الأجهزة في السيارات':'أدخل حساب الموزع ثم أضف رقم الجهاز لكل سيارة'}</p><label>حساب الموزع<input name="account" dir="ltr" required></label><label>كلمة مرور iTrack<input name="password" dir="ltr" type="password" autocomplete="new-password" required></label>${submit('حفظ الحساب','save')}</form><form class="box" id="googleConfig"><h2>تسجيل الدخول باستخدام Google</h2><p>${db.googleReady?'تم حفظ الإعدادات':'لم يتم التفعيل'}</p><label>رابط إعادة التوجيه<input dir="ltr" readonly value="${location.origin}/auth/google/callback"></label>
  ${inp('clientId','Google Client ID','text','dir="ltr" value="'+safe(db.clientId||'')+'"')}<label>Google Client Secret<input type="password" name="secret" autocomplete="new-password" placeholder="${db.googleReady?'اتركه فاضي للاحتفاظ بالقيمة السابقة':''}"></label><small>استخدم HTTPS عند إعداد جوجل على السيرفر.</small>${submit('حفظ الإعدادات','save')}</form>`
 }

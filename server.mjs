@@ -1,17 +1,16 @@
+import {FIXED_ADMIN_VERSION,ensureAdmin,verifyPassword,matchesSite,normalizeLoginName} from './admin.mjs'
 import {setup,profile,preferences,inbox,events,queue,notifier} from './notify.mjs'
 import {OAuth2Client} from 'google-auth-library'
 import {perform,migrate,view,carInfo,gpsLink} from './booking.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
-import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
+import {randomBytes,scryptSync} from 'node:crypto'
 const token=()=>randomBytes(18).toString('hex')
 const hash=(p,s=token())=>s+':'+scryptSync(p,s,32).toString('hex')
 const production=process.env.NODE_ENV==='production'
 const port=Number(process.env.PORT||3080)
 const configured=process.env.PUBLIC_URL?.trim()
-const origin=production
- ? (configured ? new URL(/^https?:\/\//i.test(configured)?configured:'https://'+configured) : null)
- : new URL(configured||('http://localhost:'+port))
+const origin=configured?new URL(/^https?:\/\//i.test(configured)?configured:'https://'+configured):null
 const dir=process.env.DATA_DIR||'.'
 fs.mkdirSync(dir,{recursive:true})
 const file=dir+'/transport.json', sessions=new Map()
@@ -25,8 +24,6 @@ if(fs.existsSync(file)) db=JSON.parse(fs.readFileSync(file))
 else {
  db={users:[],trips:[],orders:[]}
  if(!production){
- const secret=token().slice(0,20)
- db.users.push({name:'admin',key:hash(secret)})
  const carPass=token().slice(0,16)
  db.users.push({name:'الصقر 01',cap:14,key:hash(carPass)})
  for(let i=0;i<3;i++){
@@ -34,37 +31,14 @@ else {
  const start=+day
  db.trips.push({id:token(),demo:true,car:'الصقر 01',cap:14,stops:i===1?['سموحة','رمسيس']:['رمسيس','محرم بك','سموحة'],start,end:start+10800000,price:180,state:'مفتوحة'})
  }
- fs.writeFileSync(dir+'/Access.txt','admin   '+secret+'\nالصقر 01   '+carPass+'\n',{flag:'wx',mode:0o600})
+ fs.writeFileSync(dir+'/Access.txt','الصقر 01   '+carPass+'\n',{flag:'wx',mode:0o600})
  }
  save(db)
 
 }
 const initialPasswordFile=dir+'/initial-admin.txt'
-const adminLogin=process.env.ADMIN_USERNAME?.trim()||'admin'
-const resetVersion=process.env.ADMIN_PASSWORD_VERSION?.trim()
-const configuredPassword=process.env.ADMIN_PASSWORD
-if(!/^[\p{L}\p{M}\p{N}._@-]{1,64}$/u.test(adminLogin)||db.users.some(v=>v.cap&&v.name===adminLogin)){
- throw Error('Invalid or conflicting ADMIN_USERNAME')
-}
-const manager=db.users.find(v=>v.name==='admin')
-if(resetVersion&&resetVersion!==manager?.passwordVersion&&(!configuredPassword||configuredPassword.length<16)){
- throw Error('ADMIN_PASSWORD must have at least 16 characters for a password reset')
-}
-if(production&&!manager){
- let password=configuredPassword
- if(!password||password.length<16){
-  password=randomBytes(24).toString('base64url')
-  fs.writeFileSync(initialPasswordFile,password+'\n',{mode:0o600})
-  console.log('Initial admin password saved in '+initialPasswordFile+'. Change it after signing in.')
- }
- db.users.unshift({name:'admin',key:hash(password),passwordVersion:resetVersion})
- save(db)
-}else if(manager&&resetVersion&&resetVersion!==manager.passwordVersion){
- manager.key=hash(configuredPassword)
- manager.passwordVersion=resetVersion
- save(db)
- fs.rmSync(initialPasswordFile,{force:true})
-}
+const {adminLogin,changed:adminChanged}=ensureAdmin(db,{initialPasswordFile,hashFn:hash})
+if(adminChanged)save(db)
 migrate(db)
 setup(db);save(db)
 const check=(x,msg='راجع البيانات')=>{if(!x)throw Error(msg)}
@@ -91,19 +65,21 @@ function api(d,p,s,road){
  const o=orders.find(o=>o.id===p.order)
  switch(p.action){
  case 'login':{
-  const v=d.users.find(v=>v.name==='admin'?p.name===adminLogin:v.name===p.name)
-  check(v&&typeof p.pass==='string'&&timingSafeEqual(Buffer.from(hash(p.pass,v.key.split(':')[0])),Buffer.from(v.key)),'بيانات الدخول غير صحيحة')
+  const loginName=normalizeLoginName(p.name)
+  const v=d.users.find(v=>v.name==='admin'?loginName===adminLogin:v.name===loginName)
+  check(v&&verifyPassword(p.pass,v.key),'بيانات الدخول غير صحيحة')
   s.temporary=false;s.rider=null;s.user=v.name;break
  }
  case 'logout':s.user=null;s.rider=null;break
  case 'password':
   check(vehicle&&typeof p.pass==='string'&&p.pass.length>=12,'كلمة المرور الجديدة قصيرة')
   if(admin){
-   const key=vehicle.key
-   check(typeof p.current==='string'&&timingSafeEqual(Buffer.from(hash(p.current,key.split(':')[0])),Buffer.from(key)),'كلمة المرور الحالية غير صحيحة')
+   check(verifyPassword(p.current,vehicle.key),'كلمة المرور الحالية غير صحيحة')
    check(p.pass===p.confirm,'تأكيد كلمة المرور غير مطابق')
    check(p.pass!==p.current,'اختر كلمة مرور جديدة')
    vehicle.temporaryDisabled=true
+   vehicle.customPassword=true
+   vehicle.fixedAdminVersion=FIXED_ADMIN_VERSION
   }
   vehicle.key=hash(p.pass);break
  case 'car':
@@ -151,9 +127,10 @@ const server=http.createServer(async(req,res)=>{
  try{
  if(req.url==='/health'&&req.method==='GET')return res.end('ok')
  const host=req.headers.host?.toLowerCase()
- const siteMatches=host&&(!origin||host===origin.host)
- const forwarded=req.headers['x-forwarded-proto']?.split(',')[0].trim()
- const protocol=req.headers.origin?.split(':')[0]||forwarded||origin?.protocol.slice(0,-1)||(production?'https':'http')
+ const siteMatches=matchesSite(host,origin,{production,configured,port})
+ const forwarded=req.headers['x-forwarded-proto']?.split(',')[0].trim().toLowerCase()
+ const reqOrigin=req.headers.origin?.trim().toLowerCase()
+ const protocol=(reqOrigin?.split(':')[0]||forwarded||origin?.protocol.slice(0,-1)||(production?'https':'http')).toLowerCase()
  const secure=protocol==='https'
  const expectedOrigin=(secure?'https://':'http://')+host
  if(!production)check(siteMatches,'استخدم رابط التشغيل المحلي الصحيح')
@@ -168,7 +145,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.url.startsWith('/icon-')||req.url==='/coast')res.setHeader('Content-Type','image/png')
  return res.end(fs.readFileSync(path))
  }
- if(req.url==='/'||req.url.startsWith('/?')||/^\/staff\/?(?:\?|$)/.test(req.url)){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
+ if(req.url==='/'||req.url.startsWith('/?')||/^\/staff\/?(?:\?|$)/i.test(req.url)){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
  const google=req.url.startsWith('/auth/google')&&req.method==='GET'
  const track=req.url.startsWith('/track/')&&req.method==='GET'
  const read=google||track||req.url==='/api/view'&&req.method==='GET'
@@ -178,8 +155,8 @@ const server=http.createServer(async(req,res)=>{
  }
  res.setHeader('Content-Type','application/json; charset=utf-8')
  if(!read){
-  check(req.headers['content-type']==='application/json')
-  check(req.headers.origin===expectedOrigin,'تأكد من مطابقة الدومين في إعدادات النشر')
+  check(req.headers['content-type']?.split(';')[0].trim().toLowerCase()==='application/json')
+  check(reqOrigin===expectedOrigin,'تأكد من مطابقة الدومين في إعدادات النشر')
  }
  let body=''
  req.setEncoding('utf8')

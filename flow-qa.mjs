@@ -7,7 +7,7 @@ import os from 'node:os'
 const dir=fs.mkdtempSync(os.tmpdir()+'/hs-flow-')
 process.env.PORT='3197';process.env.DATA_DIR=dir
 const pass=randomBytes(20).toString('hex'),key='local:'+scryptSync(pass,'local',32).toString('hex')
-const start=Date.now()+3600000,db={google:{clientId:'test.apps.googleusercontent.com',secret:'localtest'},users:[{name:'admin',key},{name:'الصقر 01',cap:14,model:'Toyota Hiace',key},{name:'ملاكي',cap:4,kind:'sedan',key},{name:'باص',cap:48,kind:'bus',key}],trips:[{id:'trip1',car:'الصقر 01',cap:14,price:180,demo:true,stops:['رمسيس','محرم بك','سموحة'],start,end:start+10800000,state:'مفتوحة'}],orders:[]}
+const start=Date.now()+3600000,db={google:{clientId:'test.apps.googleusercontent.com',secret:'localtest'},users:[{name:'admin',key,customPassword:true},{name:'الصقر 01',cap:14,model:'Toyota Hiace',key},{name:'ملاكي',cap:4,kind:'sedan',key},{name:'باص',cap:48,kind:'bus',key}],trips:[{id:'trip1',car:'الصقر 01',cap:14,price:180,demo:true,stops:['رمسيس','محرم بك','سموحة'],start,end:start+10800000,state:'مفتوحة'}],orders:[]}
 fs.writeFileSync(dir+'/transport.json',JSON.stringify(db))
 OAuth2Client.prototype.generateAuthUrl=({state})=>'/auth/google/callback?state='+state+'&code=fixture'
 OAuth2Client.prototype.getToken=async()=>({tokens:{id_token:'fixture'}})
