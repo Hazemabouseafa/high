@@ -72,7 +72,7 @@ function card(t){
 function client(){
  let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.indexOf(filter.to)>x.stops.indexOf(filter.from)&&day(x.start)===filter.day)
  let head=`<header>${B('home','','house')}${brand}${riderEntry(true)}</header>`
- if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم السيارة أو admin')}${pass}${submit('دخول','log-in')}</form></div></div>`
+ if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم المستخدم أو اسم السيارة')}${pass}${submit('دخول','log-in')}</form></div></div>`
  let body=''
  if(page==="services")body="<h2>منين تحب تبدأ؟</h2>"+services()+(db.rider?B("mine","رحلاتي","ticket","blue"):googlePanel())
  if(page==="private")body=privateForm()

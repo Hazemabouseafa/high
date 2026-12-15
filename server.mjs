@@ -40,15 +40,30 @@ else {
 
 }
 const initialPasswordFile=dir+'/initial-admin.txt'
-if(production&&!db.users.some(v=>v.name==='admin')){
- let password=process.env.ADMIN_PASSWORD
+const adminLogin=process.env.ADMIN_USERNAME?.trim()||'admin'
+const resetVersion=process.env.ADMIN_PASSWORD_VERSION?.trim()
+const configuredPassword=process.env.ADMIN_PASSWORD
+if(!/^[\p{L}\p{M}\p{N}._@-]{1,64}$/u.test(adminLogin)||db.users.some(v=>v.cap&&v.name===adminLogin)){
+ throw Error('Invalid or conflicting ADMIN_USERNAME')
+}
+const manager=db.users.find(v=>v.name==='admin')
+if(resetVersion&&resetVersion!==manager?.passwordVersion&&(!configuredPassword||configuredPassword.length<16)){
+ throw Error('ADMIN_PASSWORD must have at least 16 characters for a password reset')
+}
+if(production&&!manager){
+ let password=configuredPassword
  if(!password||password.length<16){
   password=randomBytes(24).toString('base64url')
   fs.writeFileSync(initialPasswordFile,password+'\n',{mode:0o600})
   console.log('Initial admin password saved in '+initialPasswordFile+'. Change it after signing in.')
  }
- db.users.unshift({name:'admin',key:hash(password)})
+ db.users.unshift({name:'admin',key:hash(password),passwordVersion:resetVersion})
  save(db)
+}else if(manager&&resetVersion&&resetVersion!==manager.passwordVersion){
+ manager.key=hash(configuredPassword)
+ manager.passwordVersion=resetVersion
+ save(db)
+ fs.rmSync(initialPasswordFile,{force:true})
 }
 migrate(db)
 setup(db);save(db)
@@ -76,7 +91,7 @@ function api(d,p,s,road){
  const o=orders.find(o=>o.id===p.order)
  switch(p.action){
  case 'login':{
-  const v=d.users.find(v=>v.name===p.name)
+  const v=d.users.find(v=>v.name==='admin'?p.name===adminLogin:v.name===p.name)
   check(v&&typeof p.pass==='string'&&timingSafeEqual(Buffer.from(hash(p.pass,v.key.split(':')[0])),Buffer.from(v.key)),'بيانات الدخول غير صحيحة')
   s.rider=null;s.user=v.name;break
  }
@@ -84,7 +99,7 @@ function api(d,p,s,road){
  case 'password':
   check(vehicle&&p.pass.length>=12);vehicle.key=hash(p.pass);break
  case 'car':
-  check(admin&&clean(p.name)&&!d.users.some(v=>v.name===clean(p.name))&&count(p.cap,100)&&p.pass.length>=12)
+  check(admin&&clean(p.name)&&clean(p.name)!==adminLogin&&!d.users.some(v=>v.name===clean(p.name))&&count(p.cap,100)&&p.pass.length>=12)
   d.users.push({name:clean(p.name),cap:+p.cap,key:hash(p.pass)});carInfo(d.users.at(-1),p,d.users);break
  case 'trip':{
   const v=d.users.find(v=>v.name===p.car&&v.cap)
