@@ -12,5 +12,5 @@ self.addEventListener('push',event=>{
 })
 self.addEventListener('notificationclick',event=>{
  event.notification.close()
- event.waitUntil(self.clients.openWindow(start+'?booking='+encodeURIComponent(event.notification.data.id)+(event.notification.data.staff?'&staff=1':'')))
+ event.waitUntil(self.clients.openWindow((event.notification.data.staff?path+'staff':start)+'?booking='+encodeURIComponent(event.notification.data.id)+(event.notification.data.staff?'&staff=1':'')))
 })

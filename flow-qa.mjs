@@ -21,6 +21,17 @@ try{
  p.on('response',r=>{if(r.request().isNavigationRequest())console.log(new URL(r.url()).pathname,r.status())});p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  await p.goto(base,{waitUntil:'domcontentloaded'})
  const click=a=>p.locator('[data-a="'+a+'"]').first().click()
+ await p.waitForSelector('[data-a=googleLogin]')
+ assert.equal(await p.locator('[data-a=login]').count(),0)
+ const staff=await b.newPage()
+ staff.setDefaultTimeout(9000)
+ await staff.goto(base+'/staff',{waitUntil:'domcontentloaded'})
+ await staff.fill('#login [name=name]','admin')
+ await staff.fill('#login [name=pass]',pass)
+ await staff.click('#login button')
+ await staff.waitForSelector('aside')
+ await staff.close()
+ console.log('Staff login OK')
  await click('services');await click('service');await click('book');await p.click('.google')
  await p.fill('#profile input','01000000000');await p.click('#profile button.orange')
  await p.waitForSelector('#reserve')
@@ -80,14 +91,10 @@ await p.context().grantPermissions(['notifications'],{origin:base})
  console.log(kind,'quote, approval, trip and cancellation OK')
  }
  await rider('logout')
- await p.goto(base+'/auth/google',{waitUntil:'domcontentloaded'})
+ await p.goto(base,{waitUntil:'domcontentloaded'});await click('googleLogin')
  await p.waitForSelector('.ticket')
  assert.equal((await rider('view')).rider.phone,'01000000000')
  console.log('Returning rider and phone persistence OK')
  assert.deepEqual(errors,[])
  await b.close();process.exit(0)
 }catch(e){console.error(e);await b.close();process.exit(1)}
-
-
-
-

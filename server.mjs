@@ -145,7 +145,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.url.startsWith('/icon-')||req.url==='/coast')res.setHeader('Content-Type','image/png')
  return res.end(fs.readFileSync(path))
  }
- if(req.url==='/'||req.url.startsWith('/?')){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
+ if(req.url==='/'||req.url.startsWith('/?')||/^\/staff\/?(?:\?|$)/.test(req.url)){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
  const google=req.url.startsWith('/auth/google')&&req.method==='GET'
  const track=req.url.startsWith('/track/')&&req.method==='GET'
  const read=google||track||req.url==='/api/view'&&req.method==='GET'

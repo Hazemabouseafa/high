@@ -10,6 +10,11 @@ const submit=(s,i='arrow-left')=>`<button class="orange">${s} ${I(i)}</button>`
 const unique=a=>Array.from(new Set(a)),day=t=>new Date(+t).toLocaleDateString('sv-SE'),date=t=>new Date(+t).toLocaleDateString('ar-EG-u-nu-latn',{month:'long',day:'numeric'}),time=t=>new Date(+t).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})
 const path=t=>t.stops[0]+' ← '+t.stops.at(-1)
 const openTrips=()=>db.trips.filter(t=>t.start>Date.now()&&t.state==='مفتوحة')
+const staffEntry=location.pathname.replace(/\/$/,'')==='/staff'
+function riderEntry(compact=false){
+ if(db.rider)return B('mine',compact?'':lang?'My account':'حسابي','user-round')
+ return B('googleLogin',compact?'':lang?'Sign in with Google':'دخول بجوجل','log-in')
+}
 let db,page='home',filter={},chosen='',maps=[],busy=false,queued=false,anim,notice,edit,lang=false
 const trip=id=>db.trips.find(t=>t.id===id),pending=o=>o.status==='قيد المراجعة',admin=()=>db.user==='admin'
 const points={__proto__:null,'رمسيس':[30.0626,31.247],'محرم بك':[31.181,29.908],'سموحة':[31.211,29.949],'القاهرة':[30.045,31.236],'الإسكندرية':[31.201,29.918],'طنطا':[30.786,31.001],'بنها':[30.465,31.185],'دمنهور':[31.037,30.47],'كفر الدوار':[31.131,30.13],'الجيزة':[30.012,31.211]}
@@ -51,7 +56,7 @@ function drawMap(el,t,pick){
 function home(){
  let list=openTrips(),from=unique(list.flatMap(t=>t.stops.slice(0,-1))),to=unique(list.flatMap(t=>t.stops.slice(1)))
  let f=filter.from||from[0],end=filter.to||list[0]?.stops.at(-1),t=list.find(x=>x.stops.slice(0,-1).includes(f)&&x.stops.at(-1)===end&&(!filter.day||day(x.start)===filter.day))||list[0]
- return `<div class="stage"><div class="photo"></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${B('login',lang?'Staff':'دخول الطاقم','headset')}</nav>${B('lang',lang?'عربي':'EN')}</header>
+ return `<div class="stage"><div class="photo"></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${riderEntry()}</nav>${B('lang',lang?'عربي':'EN')}</header>
  <div class="copy"><h1>${lang?'Your journey<br>starts <em>here.</em>':'مشوارك يبدأ<br>من <em>هنا.</em>'}</h1><p>${lang?'Choose a stop and reserve your seat.':'اختار محطتك واحجز مقعدك في الرحلة المناسبة.'}</p></div>
  ${!list.length?'<div id="search" class="blankSearch">'+services()+'</div>':`<form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
  ${inp('day',I('calendar-days')+(lang?'Travel date':'تاريخ الرحلة'),'date','value="'+(filter.day||day(t?.start||Date.now()))+'"')} ${submit(lang?'Find a trip':'بحث عن رحلة','arrow-right')}</form>`}${B('down','','chevron-down','down')}</div>
@@ -66,7 +71,7 @@ function card(t){
 }
 function client(){
  let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.indexOf(filter.to)>x.stops.indexOf(filter.from)&&day(x.start)===filter.day)
- let head=`<header>${B('home','','house')}${brand}${B('login','','user-round')}</header>`
+ let head=`<header>${B('home','','house')}${brand}${riderEntry(true)}</header>`
  if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم السيارة أو admin')}${pass}${submit('دخول','log-in')}</form></div></div>`
  let body=''
  if(page==="services")body="<h2>منين تحب تبدأ؟</h2>"+services()+(db.rider?B("mine","رحلاتي","ticket","blue"):googlePanel())
@@ -115,7 +120,7 @@ function icons(){lucide.createIcons()}
 function render(reset=true){
  anim?.revert();maps.forEach(m=>m.remove());maps=[]
  if(reset)window.scrollTo(0,0)
- root.innerHTML=db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
+ root.innerHTML=!staffEntry&&db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
  icons()
  if($('.stage')&&!reduced&&$('#routes .map')){
  const wrap=document.createElement('div')
@@ -167,6 +172,7 @@ async function run(action='view',payload={}){
  for(let t of db.trips)t.points?.forEach((p,i)=>points[t.stops[i]]??=p)
  if(changed||action==='logout'){page=d.user?admin()?'dash':'drive':'home';chosen='';filter={}}
  if(['book','editBooking','private'].includes(action))page=admin()?(action==='private'?'quotes':'orders'):'mine'
+ if(staffEntry&&!d.user)page='login'
  if(action==='view'&&!refresh&&location.search.includes('auth=')){page='mine';history.replaceState(null,'','/');if(!d.rider)msg('تعذر تسجيل الدخول راجع إعدادات جوجل')}
  if(action==='trip'){page='trips';localStorage.removeItem('draft')}
  if(action==='share'){if(page==='mine')render(false);return}
@@ -175,8 +181,8 @@ async function run(action='view',payload={}){
  dialog.close();render(!refresh)
  if(action==='profile'||action==='login'||action==='view'&&!refresh){
   const notice=new URLSearchParams(location.search).get('booking')||sessionStorage.getItem('hs-notice')
-  if(notice){if(new URLSearchParams(location.search).has('staff'))sessionStorage.setItem('hs-staff','1');history.replaceState(null,'',location.pathname);sessionStorage.setItem('hs-notice',notice);openHS(notice)}
-  else if(d.rider)resumeHS()
+  if(notice){if(staffEntry||new URLSearchParams(location.search).has('staff'))sessionStorage.setItem('hs-staff','1');history.replaceState(null,'',location.pathname);sessionStorage.setItem('hs-notice',notice);openHS(notice)}
+  else if(d.rider&&!staffEntry)resumeHS()
  }
  if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
  if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
@@ -186,6 +192,14 @@ async function run(action='view',payload={}){
 document.onclick=e=>{
  const b=e.target.closest('[data-a]');if(!b)return
  const {a,id}=b.dataset,i=+id
+ if(a==='home'&&staffEntry)return location.assign('/')
+ if(a==='googleLogin'){
+  sessionStorage.removeItem(intentKey)
+  sessionStorage.removeItem('hs-notice')
+  sessionStorage.removeItem('hs-staff')
+  if(!db.googleReady)return pop(googlePanel())
+  return location.assign('/auth/google')
+ }
  if(a==='close')return dialog.close()
  dialog.close()
  if(specialClick(a,id))return
