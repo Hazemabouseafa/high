@@ -83,7 +83,7 @@ function api(d,p,s,road){
   check(vehicle&&p.pass.length>=12);vehicle.key=hash(p.pass);break
  case 'car':
   check(admin&&clean(p.name)&&!d.users.some(v=>v.name===clean(p.name))&&count(p.cap,100)&&p.pass.length>=12)
-  d.users.push({name:clean(p.name),cap:+p.cap,key:hash(p.pass)});carInfo(d.users.at(-1),p);break
+  d.users.push({name:clean(p.name),cap:+p.cap,key:hash(p.pass)});carInfo(d.users.at(-1),p,d.users);break
  case 'trip':{
   const v=d.users.find(v=>v.name===p.car&&v.cap)
   const stops=p.stops.split(',').map(clean)
@@ -113,6 +113,8 @@ function api(d,p,s,road){
  }
  return view(d,s)
 }
+import {createTracker} from './itrack.mjs'
+const positions=createTracker()
 const clients=new Set()
 const assets={'/scene':'scene.png','/fleet':'fleet.png','/driver':'driver.png','/leaflet.css':'node_modules/leaflet/dist/leaflet.css','/leaflet.js':'node_modules/leaflet/dist/leaflet.js','/icons':'node_modules/lucide/dist/umd/lucide.min.js','/app.js':'app.js','/alex':'node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2','/logo':'logo.jpg','/gsap':'node_modules/gsap/dist/gsap.min.js','/scroll':'node_modules/gsap/dist/ScrollTrigger.min.js','/font':'node_modules/@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2','/style':'style.css'}
 Object.assign(assets,{'/features.js':'features.js','/features.css':'features.css','/services':'services.png','/coast':'coast.png','/cinema.js':'cinema.js','/three.core.js':'node_modules/three/build/three.core.js'})
@@ -191,6 +193,7 @@ const server=http.createServer(async(req,res)=>{
    return redirect('/?auth=ok')
   }catch{return redirect('/?auth=failed')}
  }
+ if(p.action==='positions')return send(await positions(()=>db,s))
  let road
  if(p.action==='trip'){
   api(structuredClone(db),p,s)

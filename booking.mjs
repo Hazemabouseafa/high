@@ -25,7 +25,14 @@ function capture(p){
  check(label(p.name)&&/^01[0125]\d{8}$/.test(p.phone),'راجع الاسم ورقم الموبايل')
  return {name:label(p.name),phone:p.phone}
 }
-export function carInfo(v,p){
+import {configure} from './itrack.mjs'
+export function carInfo(v,p,users=[]){
+ if(p.imei!==undefined){
+ const imei=String(p.imei).trim()
+ check(!imei||/^\d{15}$/.test(imei),'رقم الجهاز لازم يكون خمسة عشر رقما')
+ check(!imei||!users.some(x=>x!==v&&x.imei===imei),'الجهاز مرتبط بسيارة أخرى')
+ v.imei=imei
+ }
  check(['fixed','bus','sedan'].includes(p.kind)&& (p.kind!=='fixed'||v.cap===14),'الخط الثابت يحتاج سيارة بسعة أربعة عشر مقعدا')
  check(!p.model||label(p.model));check(!p.plate||label(p.plate))
  check(!p.photo||/^https:\/\/[a-z0-9.-]+\/[\w./%?=&+-]+$/i.test(p.photo))
@@ -56,6 +63,7 @@ export function perform(d,p,s){
  const t=d.trips.find(x=>x.id===(o?.trip||p.trip))
  const mayEdit=o&&(admin||owned(s,o))&&!o.boarded&&t.state==='مفتوحة'&&valid(o)
  switch(p.action){
+ case 'itrackConfig':configure(d,p,s);break
  case 'googleConfig':
  check(admin&&s.safe,'استخدم اتصالا آمنا لحفظ بيانات جوجل')
  check(/^[\w-]+\.apps\.googleusercontent\.com$/.test(p.clientId))
@@ -64,7 +72,7 @@ export function perform(d,p,s){
  case 'vehicle':{
  const v=vehicle(d,p.name);check(admin&&v)
  check(v.kind===p.kind||!d.trips.some(x=>x.car===v.name&&x.state!=='انتهت')&&!d.requests.some(x=>x.car===v.name&&valid(x)),'السيارة مرتبطة برحلة')
- carInfo(v,p);break
+ carInfo(v,p,d.users);break
  }
  case 'book':case 'editBooking':{
  const edit=p.action==='editBooking'
@@ -139,8 +147,8 @@ export function view(d,s){
  else if(loc&&(o.boarded||t.state==='انتهت'||Date.now()-loc.at>=90000))live.delete(o.id)
  return {...rest,track:!!(owned(s,o)&&tracking(d,o))}
  }
- return {user:s.user,rider:s.rider||null,googleReady:!!d.google,clientId:admin?d.google?.clientId:undefined,
- cars:admin?d.users.filter(v=>v.cap).map(v=>({...info(v),expiry:v.expiry})):[],
+ return {user:s.user,rider:s.rider||null,itrackReady:admin&&!!d.itrack,googleReady:!!d.google,clientId:admin?d.google?.clientId:undefined,
+ cars:admin?d.users.filter(v=>v.cap).map(v=>({...info(v),imei:v.imei,expiry:v.expiry})):[],
  trips:trips.map(t=>{
  const seats=d.orders.filter(a=>a.trip===t.id&&valid(a)).map(({from,to,status,seats})=>({from,to,status,seats}))
  const v=vehicle(d,t.car)

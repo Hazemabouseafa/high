@@ -9,7 +9,7 @@ function googlePanel(){
  return `<div class="box sign"><h2>حساب الراكب</h2><p>سجّل دخولك عشان تحجز وتتابع رحلاتك.</p>${db.googleReady?'<a class="google" href="/auth/google"><strong>G</strong> تسجيل الدخول باستخدام Google</a>':'<div class="ice">تسجيل الدخول غير متاح حاليًا. في انتظار تفعيل Google من الإدارة.</div>'}</div>`
 }
 function settings(){
- return `<div class="box">${B('password','تغيير كلمة المرور','lock')}</div><form class="box" id="googleConfig"><h2>تسجيل الدخول باستخدام Google</h2><p>${db.googleReady?'تم حفظ الإعدادات':'لم يتم التفعيل'}</p><label>رابط إعادة التوجيه<input dir="ltr" readonly value="${location.origin}/auth/google/callback"></label>
+ return `<div class="box">${B('password','تغيير كلمة المرور','lock')}</div><form class="box" id="itrackConfig"><h2>تتبع السيارات · iTrack</h2><p>${db.itrackReady?'تم حفظ الحساب · راجع حالة الأجهزة في السيارات':'أدخل حساب الموزع ثم أضف رقم الجهاز لكل سيارة'}</p><label>حساب الموزع<input name="account" dir="ltr" required></label><label>كلمة مرور iTrack<input name="password" dir="ltr" type="password" autocomplete="new-password" required></label>${submit('حفظ الحساب','save')}</form><form class="box" id="googleConfig"><h2>تسجيل الدخول باستخدام Google</h2><p>${db.googleReady?'تم حفظ الإعدادات':'لم يتم التفعيل'}</p><label>رابط إعادة التوجيه<input dir="ltr" readonly value="${location.origin}/auth/google/callback"></label>
  ${inp('clientId','Google Client ID','text','dir="ltr" value="'+safe(db.clientId||'')+'"')}<label>Google Client Secret<input type="password" name="secret" autocomplete="new-password" placeholder="${db.googleReady?'اتركه فاضي للاحتفاظ بالقيمة السابقة':''}"></label><small>استخدم HTTPS عند إعداد جوجل على السيرفر.</small>${submit('حفظ الإعدادات','save')}</form>`
 }
 const carPicture=v=>v?.photo?`<img class="carPhoto" referrerpolicy="no-referrer" src="${safe(v.photo)}" alt="">`:'<div class="van"></div>'
@@ -21,12 +21,13 @@ function vehicleForm(v){
  ${inp('cap','عدد المقاعد','number','min=1 max=100 value="'+(v?.cap||14)+'" '+(v?'readonly':''))}
  ${field('model','الماركة والموديل')}${field('plate','رقم اللوحة')}${field('photo','رابط صورة السيارة HTTPS')}
  ${v?'':pass+'<small>١٢ حرفًا على الأقل</small>'}
- <label>رابط iTrack<input name="gps" type="password" autocomplete="new-password" placeholder="${v?.expiry?'محفوظ •••••• اتركه فارغًا للاحتفاظ به':'رابط المشاركة'}"></label>
+ <label>رقم جهاز iTrack (IMEI)<input dir="ltr" name="imei" inputmode="numeric" pattern="[0-9]{15}" maxlength="15" placeholder="15 رقم" value="${v?.imei||''}"></label>
+ <label>رابط iTrack الاحتياطي<input name="gps" type="password" autocomplete="new-password" placeholder="${v?.expiry?'محفوظ •••••• اتركه فارغًا للاحتفاظ به':'رابط المشاركة'}"></label>
  <label>انتهاء الرابط<input name="expiry" type="datetime-local" value="${v?.expiry?localDate(v.expiry):''}"></label>
  ${v?.expiry?'<label><input type="checkbox" name="clearGPS"> إزالة الرابط</label>':''}
  ${submit('حفظ السيارة','save')}</form>`
 }
-function fleet(){return B('car','إضافة سيارة','plus','blue')+db.cars.map((v,i)=>`<div class="box row fleet">${carPicture(v)}<div><b>${v.name}</b><small>${types[v.kind]} · ${v.cap} مقعد</small>${v.model||''} ${v.plate||''}</div><div>${v.expiry?v.expiry<Date.now()?'انتهت الصلاحية':v.expiry-Date.now()<86400000?'ينتهي قريبًا':'التتبع ساري':'بدون رابط'}<small>${v.expiry?new Date(v.expiry).toLocaleString('ar-EG'):''}</small></div>${B('modifyCar','تعديل','pencil','outline',i)}</div>`).join('')}
+function fleet(){return (db.itrackReady&&db.cars.some(v=>v.imei)?'<div class="box"><h3>مواقع السيارات</h3><div class="map" data-fleet></div></div>':'<div class="box">للتتبع أضف حساب iTrack في الإعدادات ورقم الجهاز لكل سيارة.</div>')+B('car','إضافة سيارة','plus','blue')+db.cars.map((v,i)=>`<div class="box row fleet">${carPicture(v)}<div><b>${v.name}</b><small>${types[v.kind]} · ${v.cap} مقعد</small>${v.model||''} ${v.plate||''}</div><div>${v.expiry?v.expiry<Date.now()?'انتهت الصلاحية':v.expiry-Date.now()<86400000?'ينتهي قريبًا':'التتبع ساري':v.imei?'جهاز مرتبط':'بدون رابط'}<small>${v.expiry?new Date(v.expiry).toLocaleString('ar-EG'):''}</small></div>${B('modifyCar','تعديل','pencil','outline',i)}</div>`).join('')}
 function localDate(t){return new Date(+t-new Date(+t).getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function seatInfo(t,from,to,staff=false,skip=''){
  const seats=Array(t.cap).fill(null)
@@ -98,7 +99,7 @@ function trackLink(o){
  const ride=trip(o.trip)||o
  if(o.status!=='مؤكد'||ride.state==='انتهت'||ride.end<=Date.now())return ''
  if(ride.start>Date.now()+3600000)return '<small style="color:inherit">التتبع متاح قبل الرحلة بساعة</small>'
- return `<div class="actions">${o.track?'<a target="_blank" rel="noreferrer" class="gps" href="/track/'+o.id+'">تتبع العربية في iTrack ↗</a>':'<span>التتبع غير متاح حاليًا</span>'}${!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):''}</div>`
+ return `<div class="actions">${o.track?'<a target="_blank" rel="noreferrer" class="gps" href="/track/'+o.id+'">تتبع العربية في iTrack ↗</a>':''}${!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):''}</div>`
 }
 
 function privateForm(){
@@ -243,3 +244,65 @@ function specialSubmit(f,p){
  if(f.id==='private')Object.assign(p,{start:Date.parse(p.start),order:job.id,kind:job.kind,startPin:job.startPin,endPin:job.endPin})
  return false
 }
+
+let gpsTimer,gpsVersion=0
+function liveFleet(){
+ clearTimeout(gpsTimer)
+ const version=++gpsVersion
+ if(!db.user&&!db.rider)return
+ const fleetEl=document.querySelector('[data-fleet]')
+ if(fleetEl&&window.L)basicMap(fleetEl)
+ const targets=[]
+ for(const map of maps){
+  const el=map.getContainer(),a=el.dataset
+  const ride=a.map?trip(a.map):a.request?db.requests.find(r=>r.id===a.request):null
+  if(el!==fleetEl&&!ride?.car)continue
+  if(!db.user&&!(a.request?[ride]:db.orders.filter(o=>o.trip===ride.id)).some(o=>o.status==='مؤكد'))continue
+  const panel=document.createElement('div')
+  panel.className='gpsPanel'
+  el.after(panel)
+  targets.push({map,panel,ride,markers:new Map()})
+ }
+ if(!targets.length)return
+ const labels={live:'مباشر',offline:'الجهاز غير متصل',expired:'انتهى الاشتراك',never:'لم يتصل بعد',missing:'لا توجد إحداثيات',stale:'آخر موقع معروف',error:'تعذر الاتصال بخدمة التتبع'}
+ async function poll(){
+  let rows
+  try{
+   const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'positions'}),signal:AbortSignal.timeout(17500)})
+   rows=(await res.json()).positions
+  }catch{}
+  if(version!==gpsVersion)return
+  for(const target of targets){
+   const {map,panel,markers,ride}=target
+   panel.replaceChildren()
+   const active=(rows||[]).filter(r=>!ride||r.car===ride.car)
+   for(const [name,m] of markers)if(!active.some(r=>r.car===name&&r.point)){m.remove();markers.delete(name)}
+   if(!rows)panel.textContent='تعذر تحديث التتبع'
+   for(const r of active){
+    const btn=document.createElement('button')
+    btn.type='button'
+    btn.textContent=r.car+' · '+labels[r.state]+(r.code?' ('+r.code+')':'')+(r.at?' · '+new Date(r.at).toLocaleString('ar-EG'):'')+(r.speed!=null?' · '+r.speed+' كم/س':'')
+    panel.append(btn)
+    btn.disabled=!r.point
+    if(!r.point)continue
+    let m=markers.get(r.car)
+    if(!m){
+     m=L.marker(r.point,{icon:L.divIcon({className:'gpsBus',html:'🚐',iconSize:[36,36]})}).addTo(map).bindTooltip(r.car,{direction:'top'})
+     markers.set(r.car,m)
+    }
+    m.setLatLng(r.point)
+    m.getElement().classList.toggle('old',r.state!=='live')
+    btn.onclick=()=>map.setView(r.point,16)
+   }
+   if(markers.size&&!target.fitted){
+    const bounds=L.latLngBounds([...markers.values()].map(m=>m.getLatLng()))
+    if(ride)bounds.extend(map.getBounds())
+    map.fitBounds(bounds,{padding:[25,25],maxZoom:15})
+    target.fitted=true
+   }
+  }
+  gpsTimer=setTimeout(poll,20000)
+ }
+ poll()
+}
+

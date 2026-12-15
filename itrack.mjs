@@ -1,0 +1,85 @@
+import {createHash} from 'node:crypto'
+export const digest=value=>createHash('md5').update(value).digest('hex')
+export function configure(d,p,s){
+ if(s.user!=='admin'||!s.safe)throw Error('استخدم اتصالا آمنا بحساب المدير')
+ if(p.disconnect){delete d.itrack;return}
+ const account=String(p.account||'').trim()
+ if(!account||typeof p.password!=='string'||!p.password)throw Error('أدخل حساب الموزع وكلمة المرور')
+ d.itrack={account,hash:digest(p.password)}
+}
+function allowed(d,s){
+ const names=new Set()
+ if(s.rider?.id)for(const o of [...d.orders,...d.requests]){
+  if(o.owner!==s.rider.id||o.status!=='مؤكد')continue
+  const t=o.trip?d.trips.find(t=>t.id===o.trip):o
+  if(t&&t.state!=='انتهت'&&Date.now()>=t.start-3600000&&Date.now()<t.end)names.add(t.car)
+ }
+ return d.users.filter(v=>v.cap&&v.imei&&(s.user==='admin'||s.user===v.name||names.has(v.name)))
+}
+function position(r){
+ const at=Number(r.gpstime)*1000,lat=Number(r.latitude),lon=Number(r.longitude)
+ const status=Number(r.datastatus)
+ if(status===1||status===3)return {state:status===1?'never':'expired'}
+ if(!r.latitude||!r.longitude||!(Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat||lon)&&at>0&&at<=Date.now()+60000))return {state:'missing'}
+ const live=status===2&&Date.now()-at<180000
+ return {state:live?'live':status===4?'offline':'stale',at,point:[lat,lon],speed:live&&Number(r.speed)>=0?Math.round(r.speed):undefined}
+}
+export function createTracker(request=fetch){
+ const base=new URL(process.env.ITRACK_API_URL||'https://api.itrack.top')
+ if(base.protocol!=='https:')throw Error('ITRACK_API_URL requires HTTPS')
+ let key,token,until=0,pending,cache=new Map(),refreshAt=0
+ async function get(path,params){
+  const url=new URL('/api/'+path,base)
+  url.search=new URLSearchParams(params)
+  const res=await request(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(7000)})
+  if(!res.ok)throw Error()
+  const body=await res.json()
+  if(Number(body.code)!==0)throw Object.assign(Error(),{code:Number(body.code)})
+  return body.record
+ }
+ async function batch(c,ids,retry=true){
+  if(!token||until<=Date.now()){
+   const time=Math.floor(Date.now()/1000)
+   const auth=await get('authorization',{account:c.account,time,signature:digest(c.hash+time)})
+   if(!auth?.access_token)throw Error()
+   token=auth.access_token
+   until=Date.now()+Math.max(1,(Number(auth.expires_in)||7200)-60)*1000
+  }
+  try{return await get('track',{access_token:token,imeis:ids.join(',')})}
+  catch(e){
+   if(retry&&[10002,10003,10010,10011,10012].includes(e.code)){
+    token=null
+    return batch(c,ids,false)
+   }
+   throw e
+  }
+ }
+ async function update(d,k){
+  if(key!==k){key=k;token=null}
+  cache=new Map()
+  const ids=d.users.filter(v=>v.cap&&v.imei).map(v=>v.imei)
+  for(let i=0;i<ids.length;i+=100){
+   const group=ids.slice(i,i+100)
+   try{
+    const rows=await batch(d.itrack,group)
+    if(!Array.isArray(rows))throw Error()
+    for(const r of rows)if(group.includes(String(r?.imei)))cache.set(String(r.imei),position(r))
+   }catch(e){
+    for(const id of group)cache.set(id,{state:'error',code:e.code||0})
+   }
+  }
+  refreshAt=Date.now()+20000
+ }
+ return async(read,s)=>{
+  const d=read(),k=JSON.stringify(d.itrack)
+  if(!d.itrack||!allowed(d,s).length)return {positions:[]}
+  if(!pending&&(key!==k||Date.now()>=refreshAt))pending=update(d,k).finally(()=>{pending=null})
+  await pending
+  const now=read()
+  if(key!==k||JSON.stringify(now.itrack)!==k)return {positions:[]}
+  return {positions:allowed(now,s).map(v=>{
+   const {code,...data}=cache.get(v.imei)||{state:'missing'}
+   return {car:v.name,...data,code:s.user==='admin'?code:undefined}
+  })}
+ }
+}

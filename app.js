@@ -124,7 +124,7 @@ function render(reset=true){
  $('.stage').append(wrap)
  }
  document.querySelectorAll('[data-map]').forEach(el=>drawMap(el,trip(el.dataset.map)))
- afterFeatures();if(page==='add')sync()
+ afterFeatures();liveFleet();if(page==='add')sync()
  anim=gsap.context(()=>{
  if(reduced)return
  if($('.stage')){

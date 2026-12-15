@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createTracker,configure,digest} from './itrack.mjs'
+import {carInfo} from './booking.mjs'
+const admin={user:'admin',safe:true},rider={rider:{id:'r'}}
+function fixture(){
+ const d={users:['a','b'].map((name,i)=>({name,cap:14,imei:String(100000000000000+i)})),trips:[{id:'trip',car:'a',start:Date.now(),end:Date.now()+360000}],orders:[{owner:'r',status:'مؤكد',trip:'trip'}],requests:[]}
+ configure(d,{account:'test',password:'123456'},admin)
+ return d
+}
+test('signature, configuration permissions and unique IMEI',()=>{
+ assert.equal(digest(digest('123456')+1504084954),'ecca11e8e116455c48c8ad2ef5c1e0ee')
+ const d=fixture()
+ assert.throws(()=>configure(d,{disconnect:true},rider))
+ assert.throws(()=>configure(d,{disconnect:true},{user:'admin'}))
+ assert.throws(()=>carInfo(d.users[0],{imei:d.users[1].imei,kind:'fixed'},d.users))
+ assert.throws(()=>carInfo(d.users[0],{imei:'bad',kind:'fixed'},d.users))
+})
+test('single refresh, expiry retry, admin, driver, fixed and private access',async()=>{
+ const d=fixture(),read=()=>d
+ let calls=0
+ const get=createTracker(async u=>{
+  calls++
+  if(u.pathname.endsWith('authorization'))return Response.json({code:0,record:{access_token:'mock'}})
+  if(calls===2)return Response.json({code:10003})
+  assert.equal(u.searchParams.get('imeis'),d.users.map(v=>v.imei).join(','))
+  return Response.json({code:0,record:d.users.map(({imei},i)=>({imei,datastatus:i?4:2,gpstime:Date.now()/1000,latitude:30,longitude:31,speed:50}))})
+ })
+ assert.deepEqual((await get(read,{})).positions,[])
+ assert.equal(calls,0)
+ const [a,b,c]=await Promise.all([admin,{user:'b'},rider].map(s=>get(read,s)))
+ assert.equal(calls,4)
+ assert.equal(a.positions.length,2)
+ assert.equal(b.positions.length,1)
+ assert.equal(b.positions[0].state,'offline')
+ assert.equal(c.positions[0].state,'live')
+ assert.equal(c.positions.length,1)
+ assert.ok(!JSON.stringify(c).includes('imei'))
+ d.trips[0].end=0
+ assert.deepEqual((await get(read,rider)).positions,[])
+ d.requests.push({...d.trips[0],car:'b',owner:'r',end:Date.now()+50000,status:'مؤكد'})
+ assert.equal((await get(read,rider)).positions[0].car,'b')
+ d.requests[0].status='ملغي'
+ assert.deepEqual((await get(read,rider)).positions,[])
+})
+test('provider failures do not expose secrets',async()=>{
+ const get=createTracker(async()=>{throw Error('secret')})
+ const result=await get(fixture,rider)
+ assert.equal(result.positions[0].state,'error')
+ assert.ok(!JSON.stringify(result).includes('secret'))
+})
