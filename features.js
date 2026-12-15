@@ -26,7 +26,10 @@ function vehicleForm(v){
  ${inp('name','اسم السيارة','text',v?'readonly value="'+v.name+'"':'')}
  <label>الخدمة<select name="kind">${Object.entries(types).map(([k,l])=>`<option value="${k}" ${v?.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
  ${inp('cap','عدد المقاعد','number','min=1 max=100 value="'+(v?.cap||14)+'" '+(v?'readonly':''))}
- ${field('model','الماركة والموديل')}${field('plate','رقم اللوحة')}${field('photo','رابط صورة السيارة HTTPS')}
+ ${field('model','الماركة والموديل')}${field('plate','رقم اللوحة')}
+ <input type="hidden" name="photo" value="${safe(v?.photo||'')}">
+ ${v?.photo?`<div class="row">${carPicture(v)}<label><input type="checkbox" name="clearPhoto"> إزالة الصورة الحالية</label></div>`:''}
+ <label for="carPhotoFile">صورة السيارة (اختياري)</label><input id="carPhotoFile" name="photoFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="carPhotoHelp"><small id="carPhotoHelp">اختياري · اختر صورة من جهازك (PNG أو JPG أو WebP حتى ٢ ميجابايت)</small>
  ${v?'':pass+'<small>١٢ حرفًا على الأقل</small>'}
  <label>رقم جهاز iTrack (IMEI)<input dir="ltr" name="imei" inputmode="numeric" pattern="[0-9]{15}" maxlength="15" placeholder="15 رقم" value="${v?.imei||''}"></label>
  <label>رابط iTrack الاحتياطي<input name="gps" type="password" autocomplete="new-password" placeholder="${v?.expiry?'محفوظ •••••• اتركه فارغًا للاحتفاظ به':'رابط المشاركة'}"></label>
@@ -240,13 +243,34 @@ function redrawSeats(){
  const t=trip(chosen)
  $('#seating').innerHTML=cabin(t,false);$('#people').innerHTML=namesForm(t)
 }
+async function uploadVehiclePhoto(f,p,file){
+ const btn=f.querySelector('button:not([type=button])')
+ if(file.size>2*1024*1024){alert('حجم الصورة كبير، الحد الأقصى ٢ ميجابايت');return}
+ if(btn)btn.disabled=true
+ try{
+  const res=await fetch('/api/upload',{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file})
+  const data=await res.json()
+  if(!res.ok||data.error||!data.url){alert(data.error||'تعذر رفع الصورة');return}
+  p.photo=data.url
+  delete p.photoFile
+  delete p.clearPhoto
+  await run(f.id,p)
+ }catch{alert('تعذر رفع الصورة')}finally{if(btn)btn.disabled=false}
+}
 function specialSubmit(f,p){
  if(f.id==='reserve'){
  const {order,seats,from,to,pin}=seatForm
  if(!seats.length){msg('اختار مقعد الأول');return true}
  run(order?'editBooking':'book',{order,trip:chosen,seats,from,to,pin,name:p.name,phone:p.phone,names:seats.map(n=>p['seat'+n])});return true
  }
- if(f.id==='vehicle'||f.id==='car')p.expiry=Date.parse(p.expiry)
+ if(f.id==='vehicle'||f.id==='car'){
+  p.expiry=Date.parse(p.expiry)
+  const file=f.elements.photoFile?.files?.[0]
+  if(file&&file.size>0){uploadVehiclePhoto(f,p,file);return true}
+  delete p.photoFile
+  if(p.clearPhoto)p.photo=''
+  delete p.clearPhoto
+ }
  if(f.id==='quote')p.end=Date.parse(p.end)
  if(f.id==='private')Object.assign(p,{start:Date.parse(p.start),order:job.id,kind:job.kind,startPin:job.startPin,endPin:job.endPin})
  return false

@@ -1,4 +1,5 @@
 import {FIXED_ADMIN_VERSION,ensureAdmin,verifyPassword,matchesSite,normalizeLoginName} from './admin.mjs'
+import {MAX_UPLOAD_BYTES,saveVehiclePhoto,readVehiclePhoto,cleanupUnusedPhoto} from './uploads.mjs'
 import {setup,profile,preferences,inbox,events,queue,notifier} from './notify.mjs'
 import {OAuth2Client} from 'google-auth-library'
 import {perform,migrate,view,carInfo,gpsLink} from './booking.mjs'
@@ -145,23 +146,35 @@ const server=http.createServer(async(req,res)=>{
  if(req.url.startsWith('/icon-')||req.url==='/coast')res.setHeader('Content-Type','image/png')
  return res.end(fs.readFileSync(path))
  }
+ if(req.url.startsWith('/uploads/')&&req.method==='GET'){
+  const photo=readVehiclePhoto(dir,req.url)
+  if(!photo){res.statusCode=404;return res.end('Not found')}
+  res.setHeader('Content-Type',photo.mime)
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+  res.setHeader('Cache-Control','public, max-age=31536000, immutable')
+  return res.end(photo.body)
+ }
  if(req.url==='/'||req.url.startsWith('/?')||/^\/staff\/?(?:\?|$)/i.test(req.url)){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
  const google=req.url.startsWith('/auth/google')&&req.method==='GET'
  const track=req.url.startsWith('/track/')&&req.method==='GET'
+ const upload=req.url==='/api/upload'&&req.method==='POST'
  const read=google||track||req.url==='/api/view'&&req.method==='GET'
- if(!read&&!(req.url==='/api'&&req.method==='POST')){
+ if(!read&&!upload&&!(req.url==='/api'&&req.method==='POST')){
   res.statusCode=404
   return res.end('Not found')
  }
  res.setHeader('Content-Type','application/json; charset=utf-8')
  if(!read){
-  check(req.headers['content-type']?.split(';')[0].trim().toLowerCase()==='application/json')
+  if(!upload)check(req.headers['content-type']?.split(';')[0].trim().toLowerCase()==='application/json')
   check(reqOrigin===expectedOrigin,'تأكد من مطابقة الدومين في إعدادات النشر')
  }
  let body=''
- req.setEncoding('utf8')
- for await(const part of req){body+=part;check(body.length<5000)}
- const p=read?{action:'view'}:JSON.parse(body)
+ if(!upload){
+  req.setEncoding('utf8')
+  for await(const part of req){body+=part;check(body.length<5000)}
+ }
+ const p=read||upload?{action:'view'}:JSON.parse(body)
  if(!siteMatches&&!google&&!track&&p.action==='view')return send({...api(db,p,{id:null,user:null}),domainMismatch:true})
  check(siteMatches,'تأكد من مطابقة الدومين في إعدادات النشر')
  const cookieName=secure?'__Host-hs':'hs'
@@ -198,6 +211,17 @@ const server=http.createServer(async(req,res)=>{
    return redirect('/?auth=ok')
   }catch{return redirect('/?auth=failed')}
  }
+ if(upload){
+  check(s.user==='admin','دخول المدير مطلوب')
+  const chunks=[]
+  let total=0
+  for await(const chunk of req){
+   total+=chunk.length
+   check(total<=MAX_UPLOAD_BYTES,'حجم الصورة كبير الحد الأقصى اثنان ميجابايت')
+   chunks.push(chunk)
+  }
+  return send({url:saveVehiclePhoto(dir,Buffer.concat(chunks))})
+ }
  if(p.action==='positions')return send(await positions(()=>db,s))
  let road
  if(p.action==='trip'){
@@ -207,6 +231,7 @@ const server=http.createServer(async(req,res)=>{
  const d=p.action==='view'?db:structuredClone(db)
  if(s.rider&&['book','private','editBooking'].includes(p.action))check(profile(d,s),'أكمل رقم الموبايل أولا')
  if(['logout','login'].includes(p.action)&&(s.rider||s.user))preferences(d,s,{...p,action:'logout'})
+ const previousPhoto=p.action==='vehicle'?db.users.find(v=>v.cap&&v.name===p.name)?.photo:null
  const data=['profile','subscribe','unsubscribe'].includes(p.action)?(preferences(d,s,p),view(d,s)):api(d,p,s,road)
  const list=d===db?[]:events(db,d,p,s)
  queue(d,list)
@@ -215,6 +240,7 @@ const server=http.createServer(async(req,res)=>{
  Object.assign(data,inbox(d,s))
  if(d!==db){
   save(d);db=d;deliver(list)
+  if(previousPhoto)cleanupUnusedPhoto(dir,previousPhoto,db.users)
   if(s.user==='admin'&&p.action==='password'){
    s.temporary=false
    for(const [id,other] of sessions)if(other!==s&&other.user==='admin')sessions.delete(id)

@@ -3,6 +3,7 @@
 !package-lock.json
 !server.mjs
 !admin.mjs
+!uploads.mjs
 !app.js
 !cinema.js
 !index.html

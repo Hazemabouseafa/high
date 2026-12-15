@@ -35,8 +35,8 @@ export function carInfo(v,p,users=[]){
  }
  check(['fixed','bus','sedan'].includes(p.kind)&& (p.kind!=='fixed'||v.cap===14),'الخط الثابت يحتاج سيارة بسعة أربعة عشر مقعدا')
  check(!p.model||label(p.model));check(!p.plate||label(p.plate))
- check(!p.photo||/^https:\/\/[a-z0-9.-]+\/[\w./%?=&+-]+$/i.test(p.photo))
- Object.assign(v,{kind:p.kind,model:label(p.model),plate:label(p.plate),photo:p.photo||''})
+ check(!p.photo||/^\/uploads\/[a-f0-9]{24}\.(?:jpg|png|webp)$/.test(p.photo)||/^https:\/\/[a-z0-9.-]+\/[\w./%?=&+-]+$/i.test(p.photo))
+ Object.assign(v,{kind:p.kind,model:label(p.model),plate:label(p.plate),photo:p.clearPhoto?'':(p.photo||'')})
  if(p.clearGPS){delete v.gps;delete v.expiry}
  else if(p.gps||v.gps){
  if(p.gps){

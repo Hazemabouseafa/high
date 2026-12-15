@@ -4,6 +4,7 @@ Access.txt
 initial-admin.txt
 transport.json*
 data/
+uploads/
 preview-*
 *.log
 Start.cmd

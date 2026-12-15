@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node --check server.mjs && node --check admin.mjs && node --check app.js && node --check features.js && node --check cinema.js && node --test admin.test.mjs booking.test.mjs itrack.test.mjs notify.test.mjs",
+    "test": "node --check server.mjs && node --check admin.mjs && node --check uploads.mjs && node --check app.js && node --check features.js && node --check cinema.js && node --test admin.test.mjs uploads.test.mjs booking.test.mjs itrack.test.mjs notify.test.mjs",
     "start": "node server.mjs"
   },
   "keywords": [],
