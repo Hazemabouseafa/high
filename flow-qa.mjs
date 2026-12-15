@@ -30,6 +30,16 @@ try{
  await staff.fill('#login [name=pass]',pass)
  await staff.click('#login button')
  await staff.waitForSelector('aside')
+ const fresh=randomBytes(20).toString('hex')
+ await staff.click('[data-a=settings]')
+ await staff.fill('#password [name=current]',pass)
+ await staff.fill('#password [name=pass]',fresh)
+ await staff.fill('#password [name=confirm]',fresh)
+ await staff.click('#password button')
+ await staff.waitForFunction(()=>document.querySelector('#password [name=current]')?.value==='')
+ const login=await staff.request.post(base+'/api',{headers:{Origin:base,'Content-Type':'application/json'},data:{action:'login',name:'admin',pass:fresh}})
+ assert.equal((await login.json()).user,'admin')
+ console.log('Password form and re-login OK')
  await staff.close()
  console.log('Staff login OK')
  await click('services');await click('service');await click('book');await p.click('.google')
@@ -44,7 +54,7 @@ try{
  const data=await r.json();assert.ok(!data.error,action+' '+data.error);return data
  }
  const rider=api(p.context()),admin=api(await b.newContext())
- await admin('login',{name:'admin',pass})
+ await admin('login',{name:'admin',pass:fresh})
  const order=(await admin('view')).orders[0].id
  const extra=await rider('book',{name:'هنا سمير',phone:'01000000000',names:['هنا سمير'],trip:'trip1',from:0,to:2,seats:[9]})
  await rider('cancelOrder',{order:extra.orders[0].id})

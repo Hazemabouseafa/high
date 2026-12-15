@@ -185,7 +185,8 @@ async function run(action='view',payload={}){
   else if(d.rider&&!staffEntry)resumeHS()
  }
  if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
- if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
+ if(action==='password'&&admin())msg('تم تغيير كلمة المرور. اسم الدخول الدائم '+db.adminLogin)
+ else if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
  }catch(e){console.error(e);msg('تعذر تحميل البيانات')}finally{busy=false;if(publish){publish.disabled=false;publish.textContent='نشر الرحلة'}}
 }
 
