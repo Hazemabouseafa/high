@@ -115,7 +115,7 @@ function icons(){lucide.createIcons()}
 function render(reset=true){
  anim?.revert();maps.forEach(m=>m.remove());maps=[]
  if(reset)window.scrollTo(0,0)
- root.innerHTML=page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
+ root.innerHTML=db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
  icons()
  if($('.stage')&&!reduced&&$('#routes .map')){
  const wrap=document.createElement('div')
@@ -124,7 +124,7 @@ function render(reset=true){
  $('.stage').append(wrap)
  }
  document.querySelectorAll('[data-map]').forEach(el=>drawMap(el,trip(el.dataset.map)))
- afterFeatures();liveFleet();if(page==='add')sync()
+ afterFeatures();liveFleet();toolsHS();if(page==='add')sync()
  anim=gsap.context(()=>{
  if(reduced)return
  if($('.stage')){
@@ -158,6 +158,7 @@ async function run(action='view',payload={}){
  const publish=action==='trip'&&$('#trip .orange')
  if(publish){publish.disabled=true;publish.textContent='جاري حساب مسار القيادة…'}
  try{
+ if(action==='logout'&&workerHS){try{const sub=await (await workerHS)?.pushManager.getSubscription();if(sub){payload.subscription={endpoint:sub.endpoint};await sub.unsubscribe()}}catch{}}
  const d=await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action})})).json()
  if(d.error){if(dialog.open)alert(d.error);else msg(d.error);return}
  if(refresh&&JSON.stringify(d)===JSON.stringify(db))return
@@ -169,7 +170,14 @@ async function run(action='view',payload={}){
  if(action==='view'&&!refresh&&location.search.includes('auth=')){page='mine';history.replaceState(null,'','/');if(!d.rider)msg('تعذر تسجيل الدخول راجع إعدادات جوجل')}
  if(action==='trip'){page='trips';localStorage.removeItem('draft')}
  if(action==='share'){if(page==='mine')render(false);return}
+ if(action==='logout'){sessionStorage.removeItem(intentKey);sessionStorage.removeItem('hs-notice');sessionStorage.removeItem('hs-staff')}
+ if(action==='profile')page='mine'
  dialog.close();render(!refresh)
+ if(action==='profile'||action==='login'||action==='view'&&!refresh){
+  const notice=new URLSearchParams(location.search).get('booking')||sessionStorage.getItem('hs-notice')
+  if(notice){if(new URLSearchParams(location.search).has('staff'))sessionStorage.setItem('hs-staff','1');history.replaceState(null,'',location.pathname);sessionStorage.setItem('hs-notice',notice);openHS(notice)}
+  else if(d.rider)resumeHS()
+ }
  if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
  if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
  }catch(e){console.error(e);msg('تعذر تحميل البيانات')}finally{busy=false;if(publish){publish.disabled=false;publish.textContent='نشر الرحلة'}}

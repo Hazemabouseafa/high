@@ -1,3 +1,4 @@
+import {setup,profile,preferences,inbox,events,queue,notifier} from './notify.mjs'
 import {OAuth2Client} from 'google-auth-library'
 import {perform,migrate,view,carInfo,gpsLink} from './booking.mjs'
 import http from 'node:http'
@@ -50,6 +51,7 @@ if(production&&!db.users.some(v=>v.name==='admin')){
  save(db)
 }
 migrate(db)
+setup(db);save(db)
 const check=(x,msg='راجع البيانات')=>{if(!x)throw Error(msg)}
 const clean=x=>typeof x==='string'&&/^[\p{L}\p{M}0-9٠-٩ ._-]{1,60}$/u.test(x.trim())?x.trim():''
 const count=(x,max)=>Number.isInteger(+x)&&+x>0&&+x<=max
@@ -116,8 +118,10 @@ function api(d,p,s,road){
 import {createTracker} from './itrack.mjs'
 const positions=createTracker()
 const clients=new Set()
+const deliver=notifier(()=>db,d=>{save(d);db=d},positions,()=>{for(const c of clients)c.write("data: update\n\n")})
 const assets={'/scene':'scene.png','/fleet':'fleet.png','/driver':'driver.png','/leaflet.css':'node_modules/leaflet/dist/leaflet.css','/leaflet.js':'node_modules/leaflet/dist/leaflet.js','/icons':'node_modules/lucide/dist/umd/lucide.min.js','/app.js':'app.js','/alex':'node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2','/logo':'logo.jpg','/gsap':'node_modules/gsap/dist/gsap.min.js','/scroll':'node_modules/gsap/dist/ScrollTrigger.min.js','/font':'node_modules/@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2','/style':'style.css'}
 Object.assign(assets,{'/features.js':'features.js','/features.css':'features.css','/services':'services.png','/coast':'coast.png','/cinema.js':'cinema.js','/three.core.js':'node_modules/three/build/three.core.js'})
+Object.assign(assets,{"/icon-192.png":"icon-192.png","/icon-512.png":"icon-512.png","/sw.js":"sw.js","/manifest.webmanifest":"manifest.webmanifest"})
 const server=http.createServer(async(req,res)=>{
  const send=x=>res.end(JSON.stringify(x))
  res.setHeader('Cache-Control','no-store')
@@ -137,10 +141,11 @@ const server=http.createServer(async(req,res)=>{
  if(Object.hasOwn(assets,req.url)){
  const path=assets[req.url]
  res.setHeader('Content-Type',({'/features.css':'text/css','/services':'image/png','/alex':'font/woff2','/leaflet.css':'text/css','/scene':'image/png','/driver':'image/png','/fleet':'image/png','/font':'font/woff2','/logo':'image/jpeg','/style':'text/css'})[req.url]||'application/javascript')
- if(req.url==='/coast')res.setHeader('Content-Type','image/png')
+ if(req.url==='/manifest.webmanifest')res.setHeader('Content-Type','application/manifest+json')
+ if(req.url.startsWith('/icon-')||req.url==='/coast')res.setHeader('Content-Type','image/png')
  return res.end(fs.readFileSync(path))
  }
- if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
+ if(req.url==='/'||req.url.startsWith('/?')){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync("index.html"))}
  const google=req.url.startsWith('/auth/google')&&req.method==='GET'
  const track=req.url.startsWith('/track/')&&req.method==='GET'
  const read=google||track||req.url==='/api/view'&&req.method==='GET'
@@ -200,9 +205,15 @@ const server=http.createServer(async(req,res)=>{
   road=await directions(p.points)
  }
  const d=p.action==='view'?db:structuredClone(db)
- const data=api(d,p,s,road)
+ if(s.rider&&['book','private','editBooking'].includes(p.action))check(profile(d,s),'أكمل رقم الموبايل أولا')
+ if(['logout','login'].includes(p.action)&&(s.rider||s.user))preferences(d,s,{...p,action:'logout'})
+ const data=['profile','subscribe','unsubscribe'].includes(p.action)?(preferences(d,s,p),view(d,s)):api(d,p,s,road)
+ const list=d===db?[]:events(db,d,p,s)
+ queue(d,list)
+ if(data.rider)data.rider={...data.rider,phone:profile(d,s)}
+ Object.assign(data,inbox(d,s))
  if(d!==db){
-  save(d);db=d
+  save(d);db=d;deliver(list)
   if(production&&s.user==='admin'&&p.action==='password')fs.rmSync(initialPasswordFile,{force:true})
   for(const client of clients)client.write("data: update\n\n")
  }

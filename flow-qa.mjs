@@ -1,0 +1,93 @@
+import fs from 'node:fs'
+import {chromium} from 'playwright-core'
+import {OAuth2Client} from 'google-auth-library'
+import {scryptSync,randomBytes} from 'node:crypto'
+import assert from 'node:assert/strict'
+import os from 'node:os'
+const dir=fs.mkdtempSync(os.tmpdir()+'/hs-flow-')
+process.env.PORT='3197';process.env.DATA_DIR=dir
+const pass=randomBytes(20).toString('hex'),key='local:'+scryptSync(pass,'local',32).toString('hex')
+const start=Date.now()+3600000,db={google:{clientId:'test.apps.googleusercontent.com',secret:'localtest'},users:[{name:'admin',key},{name:'الصقر 01',cap:14,model:'Toyota Hiace',key},{name:'ملاكي',cap:4,kind:'sedan',key},{name:'باص',cap:48,kind:'bus',key}],trips:[{id:'trip1',car:'الصقر 01',cap:14,price:180,demo:true,stops:['رمسيس','محرم بك','سموحة'],start,end:start+10800000,state:'مفتوحة'}],orders:[]}
+fs.writeFileSync(dir+'/transport.json',JSON.stringify(db))
+OAuth2Client.prototype.generateAuthUrl=({state})=>'/auth/google/callback?state='+state+'&code=fixture'
+OAuth2Client.prototype.getToken=async()=>({tokens:{id_token:'fixture'}})
+OAuth2Client.prototype.verifyIdToken=async()=>({getPayload:()=>({sub:'fixture',email_verified:true,email:'r@example.test',name:'هنا سمير'})})
+await import('./server.mjs')
+const base='http://localhost:3197',b=await chromium.launch({channel:'msedge'})
+try{
+ const errors=[]
+ const p=await b.newPage({viewport:{width:420,height:920}})
+ p.setDefaultTimeout(9000)
+ p.on('response',r=>{if(r.request().isNavigationRequest())console.log(new URL(r.url()).pathname,r.status())});p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ await p.goto(base,{waitUntil:'domcontentloaded'})
+ const click=a=>p.locator('[data-a="'+a+'"]').first().click()
+ await click('services');await click('service');await click('book');await p.click('.google')
+ await p.fill('#profile input','01000000000');await p.click('#profile button.orange')
+ await p.waitForSelector('#reserve')
+ assert.equal(await p.inputValue('#reserve [name=phone]'),'01000000000')
+ await p.locator('[data-a=chair][data-id="8"]').click()
+ await p.click('#reserve button.orange');await p.waitForSelector('.ticket')
+ console.log('OAuth fixture, profile, resume, seat OK')
+ const api=ctx=>async(action,params={})=>{
+ const r=await ctx.request.post(base+'/api',{headers:{Origin:base,'Content-Type':'application/json'},data:{action,...params}})
+ const data=await r.json();assert.ok(!data.error,action+' '+data.error);return data
+ }
+ const rider=api(p.context()),admin=api(await b.newContext())
+ await admin('login',{name:'admin',pass})
+ const order=(await admin('view')).orders[0].id
+ const extra=await rider('book',{name:'هنا سمير',phone:'01000000000',names:['هنا سمير'],trip:'trip1',from:0,to:2,seats:[9]})
+ await rider('cancelOrder',{order:extra.orders[0].id})
+ assert.equal((await rider('view')).orders[0].status,'ملغي')
+ await admin('accept',{order})
+ const view=await rider('view')
+ assert.equal(view.orders.find(o=>o.id===order).status,'مؤكد')
+ assert.ok(view.alerts[0].body.includes('تأكيد'))
+ await p.goto(base+'/?booking='+order,{waitUntil:'domcontentloaded'})
+ await p.waitForSelector('.ticket')
+ await p.click('#hsMenu');await p.waitForSelector('.hsAlert')
+ await p.click('.hsAlert')
+ await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+await p.context().grantPermissions(['notifications'],{origin:base})
+ const sw=p.context().serviceWorkers()[0]
+ await sw.evaluate(id=>self.dispatchEvent(new PushEvent('push',{data:JSON.stringify({body:'تم تأكيد حجزك',id})})),order)
+ await p.waitForTimeout(600)
+ const shown=await p.evaluate(async()=>{
+ const reg=await navigator.serviceWorker.ready
+ const items=await reg.getNotifications()
+ const result=items.map(n=>n.data.id)
+ items.forEach(n=>n.close())
+ return result
+ })
+ assert.ok(shown.includes(order))
+ console.log('local Web Push event -> notification OK')
+
+ const driver=api(await b.newContext())
+ await driver('login',{name:db.users[1].name,pass})
+ await driver('board',{order})
+ await driver('advance',{trip:'trip1'});await driver('advance',{trip:'trip1'})
+ assert.equal((await rider('view')).trips[0].state,'انتهت')
+ console.log('admin confirmation, inbox, deep link, SW, boarding and trip completion OK')
+ for(const [kind,name] of [['sedan','ملاكي'],['bus','باص']]){
+ const job={kind,name:'هنا سمير',phone:'01000000000',qty:2,start,startPin:[30,31],endPin:[31,32]}
+ const order=(await rider('private',job)).requests[0].id
+ await admin('quote',{order,car:name,price:500,end:start+3600000})
+ await rider('takeQuote',{order})
+ await driver('login',{name,pass})
+ await driver('privateAdvance',{order});await driver('privateAdvance',{order})
+ assert.equal((await rider('view')).requests[0].state,'انتهت')
+ const cancel=(await rider('private',job)).requests[0].id
+ await rider('cancelOrder',{order:cancel})
+ console.log(kind,'quote, approval, trip and cancellation OK')
+ }
+ await rider('logout')
+ await p.goto(base+'/auth/google',{waitUntil:'domcontentloaded'})
+ await p.waitForSelector('.ticket')
+ assert.equal((await rider('view')).rider.phone,'01000000000')
+ console.log('Returning rider and phone persistence OK')
+ assert.deepEqual(errors,[])
+ await b.close();process.exit(0)
+}catch(e){console.error(e);await b.close();process.exit(1)}
+
+
+
+

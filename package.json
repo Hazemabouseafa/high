@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node --check server.mjs && node --check app.js && node --check features.js && node --check cinema.js && node --test booking.test.mjs itrack.test.mjs",
+    "test": "node --check server.mjs && node --check app.js && node --check features.js && node --check cinema.js && node --test booking.test.mjs itrack.test.mjs notify.test.mjs",
     "start": "node server.mjs"
   },
   "keywords": [],
@@ -18,7 +18,8 @@
     "leaflet": "^1.9.4",
     "lucide": "^1.91.0",
     "playwright-core": "^1.66.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "web-push": "^4.0.0"
   },
   "private": true,
   "type": "module"

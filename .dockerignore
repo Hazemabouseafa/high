@@ -18,3 +18,9 @@
 !services.png
 
 !itrack.mjs
+
+!notify.mjs
+!icon-192.png
+!icon-512.png
+!sw.js
+!manifest.webmanifest

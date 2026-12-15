@@ -75,7 +75,7 @@ function startBooking(t,o){
  let from=o?.from??Math.max(0,t.stops.indexOf(filter.from))
  if(from>=t.stops.length-1)from=0
  let to=o?.to??t.stops.indexOf(filter.to)
- seatForm={from,to:to>from?to:t.stops.length-1,seats:o?[...o.seats]:[],order:o?.id||'',name:o?.name||db.rider?.name||'',phone:o?.phone||'',names:{},pin:o?.pin||null}
+ seatForm={from,to:to>from?to:t.stops.length-1,seats:o?[...o.seats]:[],order:o?.id||'',name:o?.name||db.rider?.name||'',phone:o?.phone||db.rider?.phone||'',names:{},pin:o?.pin||null}
  o?.seats.forEach((n,i)=>seatForm.names[n]=o.names[i])
  go('book',t.id)
 }
@@ -93,7 +93,7 @@ function namesForm(t){return seatForm.seats.map(n=>field('seat'+n,'اسم الر
 function mine(){
  if(!db.rider)return googlePanel()
  return `<div class="box row"><div><b>${safe(db.rider.name)}</b><small>${safe(db.rider.email)}</small></div>${B('logout','خروج','log-out')}</div><h2>رحلاتي</h2>${B('services','حجز جديد','plus','blue')}
- ${db.orders.map(o=>{const t=trip(o.trip);return `<div class="ticket"><h2>${t.car} · ${o.status}</h2><h3>${o.stop} ← ${t.stops[o.to]}</h3><p>${date(t.start)} · ${time(t.times?.[o.from]||t.start)}</p>المقاعد ${o.seats?.map(num).join('، ')} · ${o.qty*t.price} ج.م كاش <p>${o.pickup||''}</p>${trackLink(o)}</div>${orderButtons(o)}${mapEl(t)}`}).join('')||empty}<h2>الرحلات الخاصة وعروض الأسعار</h2>${privateList()}`
+ ${db.orders.map(o=>{const t=trip(o.trip);return `<div class="ticket" data-booking="${o.id}"><h2>${t.car} · ${o.status}</h2><h3>${o.stop} ← ${t.stops[o.to]}</h3><p>${date(t.start)} · ${time(t.times?.[o.from]||t.start)}</p>المقاعد ${o.seats?.map(num).join('، ')} · ${o.qty*t.price} ج.م كاش <p>${o.pickup||''}</p>${trackLink(o)}</div>${orderButtons(o)}${mapEl(t)}`}).join('')||empty}<h2>الرحلات الخاصة وعروض الأسعار</h2>${privateList()}`
 }
 function trackLink(o){
  const ride=trip(o.trip)||o
@@ -104,7 +104,7 @@ function trackLink(o){
 
 function privateForm(){
  return `<form class="box" id="private"><h2>طلب ${types[job.kind]}</h2><p>حدد نقطة الانطلاق ثم الوصول على الخريطة</p><div class="map" id="privateMap"></div><div class="actions">${B('resetPins','تحديد من جديد','rotate-ccw')}${B('locate','موقعي','locate-fixed')}</div><small id="pinSummary"></small>
- ${field('name','الاسم',job.name||db.rider?.name)}${field('phone','رقم الموبايل',job.phone,'tel')}${field('start','التاريخ والوقت',job.start?localDate(job.start):'','datetime-local')}${field('qty','عدد الركاب',job.qty||1,'number')}<p>الدفع كاش</p>${submit('طلب عرض سعر','send')}</form>`
+ ${field('name','الاسم',job.name||db.rider?.name)}${field('phone','رقم الموبايل',job.phone||db.rider?.phone,'tel')}${field('start','التاريخ والوقت',job.start?localDate(job.start):'','datetime-local')}${field('qty','عدد الركاب',job.qty||1,'number')}<p>الدفع كاش</p>${submit('طلب عرض سعر','send')}</form>`
 }
 function privateList(){
  return db.requests.map(r=>{
@@ -190,13 +190,13 @@ function specialClick(a,id){
  switch(a){
  case 'service':
  if(id==='fixed'){filter={};go('results');break}
- if(!db.rider){pop(googlePanel());break}
+ if(!db.rider){rememberHS(id);break}
  job={kind:id};go('private');break
  case 'car':pop(vehicleForm());break
  case 'modifyCar':pop(vehicleForm(db.cars[+id]));break
  case 'seating':segment=0;go('seating',id);break
  case 'seatDetail':pop(stopDetails(o));break
- case 'book':if(db.rider)startBooking(trip(id));else pop(googlePanel());break
+ case 'book':if(db.rider)startBooking(trip(id));else rememberHS('fixed',id);break
  case 'editRide':startBooking(trip(o.trip),o);break
  case 'chair':{
  const f=seatForm
@@ -304,5 +304,71 @@ function liveFleet(){
   gpsTimer=setTimeout(poll,20000)
  }
  poll()
+}
+
+
+const baseHS='/',intentKey='hs-intent'
+let installHS,workerHS
+if('serviceWorker' in navigator&&isSecureContext){
+ workerHS=navigator.serviceWorker.register(baseHS+'sw.js',{scope:baseHS}).catch(()=>null)
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installHS=e})
+function rememberHS(kind,id){
+ sessionStorage.setItem(intentKey,JSON.stringify({kind,id,filter,at:Date.now()}))
+ pop(googlePanel())
+}
+function phoneHS(){
+ return '<section class="narrow"><form class="box" id="profile"><h2>كمّل حسابك</h2><p>هنحفظ رقمك للحجوزات الجاية عشان السائق يقدر يتواصل معاك.</p><label>رقم الموبايل<input dir="ltr" name="phone" type="tel" autocomplete="tel-national" required placeholder="01xxxxxxxxx" pattern="01[0125][0-9]{8}"></label>'+submit('حفظ ومتابعة','arrow-left')+B('logout','خروج','log-out')+'</form></section>'
+}
+function resumeHS(){
+ if(!db.rider?.phone)return
+ let intent
+ try{intent=JSON.parse(sessionStorage.getItem(intentKey))}catch{}
+ sessionStorage.removeItem(intentKey)
+ if(!intent||Date.now()-intent.at>1800000)return
+ filter=intent.filter||{}
+ if(intent.kind==='fixed'){
+  const t=trip(intent.id)
+  if(t&&t.state==='مفتوحة'&&t.start>Date.now())startBooking(t)
+  else{go('results');msg('الرحلة لم تعد متاحة، اختار رحلة أخرى')}
+ }else if(['bus','sedan'].includes(intent.kind)){job={kind:intent.kind};go('private')}
+}
+async function toggleHS(){
+ try{
+  if(!workerHS||!('PushManager' in window)||!('Notification' in window))return msg('على آيفون أضف الموقع للشاشة الرئيسية وافتحه منها. استخدم متصفح يدعم الإشعارات واتصال آمن.')
+  if(!db.subscribed&&await Notification.requestPermission()!=='granted')return msg('فعّل إذن الإشعارات من إعدادات المتصفح')
+  const reg=await workerHS
+  if(!reg)throw Error()
+  let sub=await reg.pushManager.getSubscription()
+  if(db.subscribed){
+   if(sub)await sub.unsubscribe()
+   return run('unsubscribe',{subscription:sub})
+  }
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:db.pushKey})
+  await run('subscribe',{subscription:sub.toJSON()})
+ }catch{msg('تعذر تفعيل الإشعارات على الجهاز. راجع إعدادات المتصفح واتصال الإنترنت.')}
+}
+function toolsHS(){
+ const box=document.getElementById('hsTools')
+ const logged=db.user||db.rider
+ box.innerHTML='<button id="hsMenu" aria-label="التطبيق والإشعارات">🔔 '+(db.alerts?.length||'')+'</button>'
+ box.querySelector('button').onclick=()=>{
+  const list=(db.alerts||[]).map(a=>'<button class="hsAlert" data-notice="'+safe(a.id)+'">'+safe(a.body)+'<small>'+new Date(a.at).toLocaleString('ar-EG')+'</small></button>').join('')
+  pop('<h2>التطبيق والإشعارات</h2><div class="actions"><button id="hsInstall">تثبيت التطبيق</button>'+(logged?'<button id="hsPush">'+(db.subscribed?'إيقاف إشعارات الجهاز':'تفعيل إشعارات الجهاز')+'</button>':'')+'</div><p id="hsHelp"></p>'+(logged?list||'لا توجد إشعارات حتى الآن':'سجّل الدخول لاستقبال إشعارات الرحلات'))
+  $('#hsInstall').onclick=async()=>{
+   if(installHS){await installHS.prompt();installHS=null}
+   else $('#hsHelp').textContent=matchMedia('(display-mode: standalone)').matches?'التطبيق مثبّت':'من قائمة المتصفح اختار تثبيت التطبيق، أو على آيفون اختار مشاركة ثم إضافة للشاشة الرئيسية.'
+  }
+  if(logged)$('#hsPush').onclick=()=>{dialog.close();toggleHS()}
+  dialog.querySelectorAll('[data-notice]').forEach(b=>b.onclick=()=>{dialog.close();openHS(b.dataset.notice)})
+ }
+}
+function openHS(id){
+ if(!db.rider&&!db.user){sessionStorage.setItem('hs-notice',id);go(sessionStorage.getItem('hs-staff')?'login':'mine');return}
+ if(db.rider&&!db.rider.phone)return
+ sessionStorage.removeItem('hs-notice');sessionStorage.removeItem('hs-staff')
+ go(db.user?admin()?db.requests.some(r=>r.id===id)?'quotes':'orders':'drive':'mine')
+ const el=[...document.querySelectorAll('[data-booking],[data-request],[data-id]')].find(n=>[n.dataset.booking,n.dataset.request,n.dataset.id].includes(id))
+ if(el){el.scrollIntoView({block:'center'});el.style.outline='3px solid #ff892e'}
 }
 

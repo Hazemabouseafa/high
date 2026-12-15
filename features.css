@@ -5,3 +5,8 @@
 .roster button{display:flex;width:100%;justify-content:flex-start;margin:7px 0;background:#eff7ff;font-size:14px}.narrow .roster{display:none}.chair span{font-size:12px}.products .pic{background-position-x:99.8%}.products .fixed{background-position-y:30%}.products .bus{background-position-y:54%}.products .sedan{background-position-y:77%}.stage .blankSearch .pic{max-height:10vh}
 
 .gpsPanel{display:flex;gap:8px;flex-wrap:wrap}.gpsPanel button{background:#103459;color:white;padding:9px 14px;border-radius:12px;margin-top:8px;font:inherit;font-size:13px}.gpsBus{background:#0078ac;border:3px solid white;border-radius:50%;text-align:center;font-size:21px;line-height:30px;box-shadow:0 2px 12px #06274355}.gpsBus.old{filter:grayscale(1)}[data-fleet]{height:350px}
+
+#hsMenu{position:fixed;inset:auto auto 18px 16px;z-index:1100;color:white;background:#092847;border:1px solid #76c9ef;border-radius:40px;padding:10px 14px;box-shadow:0 5px 18px #09284740}
+#hsInstall,#hsPush,.hsAlert{padding:12px;background:#e4f4fc;color:#092847;border-radius:12px;margin-bottom:10px}
+.hsAlert{width:100%;text-align:right;display:grid;gap:5px}
+#profile{max-width:520px;margin:12vh auto}
