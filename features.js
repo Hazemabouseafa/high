@@ -138,7 +138,7 @@ function privateList(){
  }).join('')||empty
 }
 function basicMap(el){
- const map=L.map(el,{scrollWheelZoom:false}).setView([30.055,31.24],11)
+ const map=L.map(el,{scrollWheelZoom:false,zoomAnimation:false}).setView([30.055,31.24],11)
  maps.push(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map)
  return map
 }
@@ -147,7 +147,7 @@ function pins(map,list){
  for(const [p,title,color] of list)if(p){
  bounds.push(p);L.circleMarker(p,{color:'#fff',fillColor:color,fillOpacity:1,radius:10}).bindTooltip(title,{permanent:true,direction:'top'}).addTo(map)
  }
- if(bounds.length)map.fitBounds(bounds,{padding:[46,44],maxZoom:16})
+ if(bounds.length)map.fitBounds(bounds,{animate:false,padding:[46,44],maxZoom:16})
 }
 function rideTools(t){
  const orders=db.orders.filter(o=>o.trip===t.id&&o.status==='مؤكد'&&!o.boarded&&(o.pin||o.location))
@@ -339,7 +339,7 @@ function liveFleet(){
    if(markers.size&&!target.fitted){
     const bounds=L.latLngBounds([...markers.values()].map(m=>m.getLatLng()))
     if(ride)bounds.extend(map.getBounds())
-    map.fitBounds(bounds,{padding:[25,25],maxZoom:15})
+    map.fitBounds(bounds,{animate:false,padding:[25,25],maxZoom:15})
     target.fitted=true
    }
   }
@@ -446,7 +446,7 @@ function requestMap(el,r){
    if(!el.isConnected)return
    const line=L.polyline(roadFor(result),{color:'#0073bc',weight:5,interactive:false}).addTo(m)
    m.attributionControl.addAttribution('OSRM')
-   if(!moved&&!el.querySelector('.gpsBus'))m.fitBounds(line.getBounds().extend(m.getBounds()),{maxZoom:16})
+   if(!moved&&!el.querySelector('.gpsBus'))m.fitBounds(line.getBounds().extend(m.getBounds()),{animate:false,maxZoom:16})
    status.textContent='مسار القيادة · '+(result.road.distance/1000).toFixed(1)+' كم'
   }catch{
    roadCache.delete(key)
