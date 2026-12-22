@@ -136,7 +136,8 @@ export function journey(stage){
  const tl=gsap.timeline({scrollTrigger:{id:'ride',trigger:stage,pin:true,start:'top top',end:()=>'+='+Math.max(1250,innerHeight*2.45),scrub:.36,invalidateOnRefresh:true,onRefresh:()=>{size();paint(last)}}})
  const state={progress:0}
  tl.to(state,{progress:1,duration:1,ease:'none',onUpdate:()=>paint(state.progress)},0)
- .to(stage.querySelectorAll('header,.copy,#search,.down'),{autoAlpha:0,y:-45,duration:.20,stagger:.025},.025)
+ .to(stage.querySelector('.vista'),{autoAlpha:0,scale:1.13,ease:'power1.inOut',duration:.17},.015)
+ .to(stage.querySelectorAll('header,.copy,.dock,.down'),{autoAlpha:0,y:-45,duration:.20,stagger:.025},.025)
  paint(0)
  return ()=>{canvas.remove();image.removeEventListener('load',ready);coast.removeEventListener('load',ready)}
 }

@@ -3,7 +3,7 @@ const num=n=>String(n).padStart(2,'0')
 const active=o=>!['مرفوض','ملغي'].includes(o.status)
 let segment=0,seatForm=null,job=null,shareId='',watch=null
 function services(){
- return '<div class="products">'+Object.keys(types).map(k=>`<button type="button" data-a="service" data-id="${k}"><div class="pic ${k}"></div><strong>${types[k]}</strong>${I('chevron-left')}</button>`).join('')+'</div>'
+ return '<div class="products">'+Object.keys(types).map(k=>`<button type="button" data-a="service" data-id="${k}"><div class="pic ${k}"></div><strong>${types[k]}<small>${k==='fixed'?'محطات ومواعيد محددة':k==='bus'?'للمجموعات والرحلات':'مشوارك من الباب للباب'}</small></strong>${I('chevron-left')}</button>`).join('')+'</div>'
 }
 function googlePanel(){
  return `<div class="box sign"><h2>حساب الراكب</h2><p>سجّل دخولك عشان تحجز وتتابع رحلاتك.</p>${db.googleReady?'<a class="google" href="/auth/google"><strong>G</strong> تسجيل الدخول باستخدام Google</a>':'<div class="ice">تسجيل الدخول غير متاح حاليًا. في انتظار تفعيل Google من الإدارة.</div>'}</div>`
@@ -393,8 +393,8 @@ async function toggleHS(){
 function toolsHS(){
  const box=document.getElementById('hsTools')
  const logged=db.user||db.rider
- box.innerHTML='<button id="hsMenu" aria-label="التطبيق والإشعارات">🔔 '+(db.alerts?.length||'')+'</button>'
- box.querySelector('button').onclick=()=>{
+ box.innerHTML='<button id="hsMenu" aria-label="التطبيق والإشعارات">'+I('bell')+(db.alerts?.length||'')+'</button>'
+ icons();box.hidden=!logged;box.querySelector('button').onclick=()=>{
   const list=(db.alerts||[]).map(a=>'<button class="hsAlert" data-notice="'+safe(a.id)+'">'+safe(a.body)+'<small>'+new Date(a.at).toLocaleString('ar-EG')+'</small></button>').join('')
   pop('<h2>التطبيق والإشعارات</h2><div class="actions"><button id="hsInstall">تثبيت التطبيق</button>'+(logged?'<button id="hsPush">'+(db.subscribed?'إيقاف إشعارات الجهاز':'تفعيل إشعارات الجهاز')+'</button>':'')+'</div><p id="hsHelp"></p>'+(logged?list||'لا توجد إشعارات حتى الآن':'سجّل الدخول لاستقبال إشعارات الرحلات'))
   $('#hsInstall').onclick=async()=>{

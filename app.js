@@ -56,11 +56,12 @@ function drawMap(el,t,pick){
 function home(){
  let list=openTrips(),from=unique(list.flatMap(t=>t.stops.slice(0,-1))),to=unique(list.flatMap(t=>t.stops.slice(1)))
  let f=filter.from||from[0],end=filter.to||list[0]?.stops.at(-1),t=list.find(x=>x.stops.slice(0,-1).includes(f)&&x.stops.at(-1)===end&&(!filter.day||day(x.start)===filter.day))||list[0]
- return `<div class="stage"><div class="photo"></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${riderEntry()}</nav><button id="installHome" type="button" data-a="installApp" class="blue">${I('download')}${lang?'Install app':'تحميل التطبيق'}</button>${B('lang',lang?'عربي':'EN')}</header>
- <div class="copy"><h1>${lang?'Your journey<br>starts <em>here.</em>':'مشوارك يبدأ<br>من <em>هنا.</em>'}</h1><p>${lang?'Choose a stop and reserve your seat.':'اختار محطتك واحجز مقعدك في الرحلة المناسبة.'}</p></div>
- ${!list.length?'<div id="search" class="blankSearch">'+services()+'</div>':`<form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
- ${inp('day',I('calendar-days')+(lang?'Travel date':'تاريخ الرحلة'),'date','value="'+(filter.day||day(t?.start||Date.now()))+'"')} ${submit(lang?'Find a trip':'بحث عن رحلة','arrow-right')}</form>`}${B('down','','chevron-down','down')}</div>
- <section id="routes">${services()}<div class="row"><h2>خريطة الرحلات</h2>${B('results','كل الرحلات','arrow-left','blue')}</div><div class="split">${t?mapEl(t):''}<div>${list.slice(0,3).map(card).join('')||empty}</div></div></section>`
+ return `<div class="stage" data-ride="${rides[serviceIndex]}" data-lang="${lang?'en':'ar'}"><div class="photo"></div><div class="vista" aria-hidden="true"><div class="view fixed"></div><div class="view bus"></div><div class="view sedan"></div></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${riderEntry()}</nav><div class="headerTools"><button id="installHome" type="button" data-a="installApp" class="blue">${I('download')}${lang?'Install app':'تحميل التطبيق'}</button>${B('lang',lang?'عربي':'EN','globe')}</div></header>
+ <div class="copy" aria-live="polite">${headline()}</div>
+ <div class="dock"><div class="dockHead"><div class="categories">${categoryTabs()}</div>${heroPicker()}</div><div class="privateCall" hidden></div>
+ ${!list.length?'<div id="search" class="blankSearch"><span>'+I('calendar-clock')+(lang?'No scheduled departures available.':'مفيش رحلات ثابتة متاحة حاليًا.')+'</span>'+B('services',lang?'Private trips':'استكشف الرحلات الخاصة','arrow-left','orange')+'</div>':`<form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
+ ${inp('day',I('calendar-days')+(lang?'Travel date':'تاريخ الرحلة'),'date','value="'+(filter.day||day(t?.start||Date.now()))+'"')} ${submit(lang?'Find a trip':'ابحث عن رحلة','search')}</form>`}</div>${B('down',lang?'Explore':'اكتشف المزيد','arrow-down','down')}</div>
+ <section id="routes"><div class="sectionHead"><h2>هتسافر إزاي؟</h2><span>اختار الخدمة المناسبة لرحلتك</span></div>${services()}<div class="row"><h2>خريطة الرحلات</h2>${B('results','كل الرحلات','arrow-left','blue')}</div><div class="split">${t?mapEl(t):''}<div>${list.slice(0,3).map(card).join('')||empty}</div></div></section><footer>${brand}${B('mine','حجوزاتي','ticket')}${B('installApp','تحميل التطبيق','download')}</footer>`
 }
 const empty='<p class="box">لا توجد بيانات حاليًا</p>'
 function card(t){
@@ -72,7 +73,7 @@ function card(t){
 function client(){
  let t=trip(chosen),l=openTrips().filter(x=>!filter.day||x.stops.slice(0,-1).includes(filter.from)&&x.stops.indexOf(filter.to)>x.stops.indexOf(filter.from)&&day(x.start)===filter.day)
  let head=`<header>${B('home','','house')}${brand}${riderEntry(true)}</header>`
- if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth"><img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول السيارة والإدارة</h2>${inp('name','اسم المستخدم أو اسم السيارة','text','autocomplete="username"')}${loginPass}${submit('دخول','log-in')}</form></div></div>`
+ if(page==='login')return `<div class="login">${B('home','الرئيسية','house')}<div class="auth">${brand}<img src="/logo" alt="High Speed"><div class="vanDark"></div><form id="login"><h2>${I('bus-front')} دخول فريق التشغيل</h2>${inp('name','اسم المستخدم أو اسم السيارة','text','autocomplete="username"')}${loginPass}${submit('دخول','log-in')}</form></div></div>`
  let body=''
  if(page==="services")body="<h2>منين تحب تبدأ؟</h2>"+services()+(db.rider?B("mine","رحلاتي","ticket","blue"):googlePanel())
  if(page==="private")body=privateForm()
@@ -95,8 +96,8 @@ function ops(){
  if(page==='quotes')content=privateList()
  if(page==='settings')content=settings()
  if(page==='cars')content=fleet()
- if(page==='dash'&&t)content=B('seating','مقاعد '+t.car,'armchair','blue',t.id)+content
- return `<div class="ops"><aside>${brand}${['dash','trips','orders','seating','quotes','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','armchair','banknote','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell')}<span>مدير التشغيل</span></div>${content}</section></div>`
+ if(page==='dash'&&t)content=content.replace('<div class="split">','<div class="dispatch">'+B('seating','مقاعد '+t.car,'armchair','outline',t.id)+'</div><div class="split">')
+ return `<div class="ops"><aside>${brand}${['dash','trips','orders','seating','quotes','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','armchair','banknote','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><div class="dashTitle"><small>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}</small><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2></div>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell','inboxBtn')}<span>مدير التشغيل</span></div>${content}</section></div>`
 }
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 function editor(){
@@ -122,7 +123,7 @@ function render(reset=true){
  anim?.revert();maps.forEach(m=>m.remove());maps=[]
  if(reset)window.scrollTo(0,0)
  root.innerHTML=!staffEntry&&db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
- icons()
+ applyExperience();icons()
  if($('.stage')&&!reduced&&$('#routes .map')){
  const wrap=document.createElement('div')
  wrap.className='summit'
@@ -140,7 +141,7 @@ function render(reset=true){
  $('.photo').append(glow)
  gsap.fromTo('.glow path',{strokeDashoffset:24},{strokeDashoffset:-420,duration:3,ease:'power1.inOut',repeat:-1,repeatDelay:.75})
  gsap.from('.copy>*',{opacity:0,y:32,stagger:.16,duration:.85})
- gsap.from('#search',{opacity:0,y:24,duration:.7,delay:.2})
+ gsap.from('.dock',{opacity:0,y:24,duration:.7,delay:.2})
  const stage=$('.stage'),ctx=gsap.context(()=>{},root)
  import('/cinema.js').then(({journey})=>{if(stage.isConnected)ctx.add(()=>journey(stage))}).catch(console.error)
  return ()=>ctx.revert()
@@ -196,6 +197,7 @@ document.onclick=e=>{
  const b=e.target.closest('[data-a]');if(!b)return
  const {a,id}=b.dataset,i=+id
  if(a==='home'&&staffEntry)return location.assign('/')
+ if(['category','backShot','nextShot'].includes(a))return switchCategory(a,id)
  if(a==='installApp')return installApp()
  if(a==='dropoff'){
   const booking=db.orders.find(o=>o.id===id)
