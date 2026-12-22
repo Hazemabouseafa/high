@@ -133,7 +133,7 @@ export function journey(stage){
  size()
  const ready=()=>paint(last)
  image.addEventListener('load',ready);coast.addEventListener('load',ready)
- const tl=gsap.timeline({scrollTrigger:{id:'ride',trigger:stage,pin:true,start:'top top',end:()=>'+='+Math.max(1250,innerHeight*2.45),scrub:.36,invalidateOnRefresh:true,onRefresh:()=>{size();paint(last)}}})
+ const tl=gsap.timeline({scrollTrigger:{id:'ride',trigger:stage,pin:true,start:'top top',end:()=>'+='+Math.min(480,innerHeight*.55),scrub:.16,invalidateOnRefresh:true,onRefresh:()=>{size();paint(last)}}})
  const state={progress:0}
  tl.to(state,{progress:1,duration:1,ease:'none',onUpdate:()=>paint(state.progress)},0)
  .to(stage.querySelector('.vista'),{autoAlpha:0,scale:1.13,ease:'power1.inOut',duration:.17},.015)

@@ -217,7 +217,7 @@ document.onclick=e=>{
  if(specialClick(a,id))return
  if(a==='lang'){lang=!lang;return render()}
  if(a==='swap'){let f=$('#search'),x=f.from.value,y=f.to.value,t=openTrips().find(t=>t.stops.slice(0,-1).includes(y)&&t.stops.at(-1)===x);if(!t)return msg('لا تتوفر رحلة عكسية');filter={from:y,to:x,day:day(t.start)};return render(false)}
- if(a==='down'){const ride=ScrollTrigger.getById('ride');return ride?window.scrollTo({top:ride.end,behavior:'smooth'}):$('#routes').scrollIntoView({behavior:'smooth'})}
+ if(a==='down')return $('#routes').scrollIntoView({behavior:reduced?'instant':'smooth'})
  if(a==='all'||a==='results'&&page==='home'){filter={};return go('results')}
  if(a==='details'){let t=trip(id);return pop(t.stops.map((s,k)=>`<p>${I('map-pin')} ${s} ${coords(t)[k]?'<a target="_blank" rel="noopener" href="https://maps.google.com/?q='+coords(t)[k].join(',')+'">فتح الخريطة</a>':''}</p>`).join(''))}
  if(a==='menu')return pop(B('password','تغيير كلمة المرور','lock')+B('logout','خروج','log-out'))
