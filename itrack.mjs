@@ -12,7 +12,7 @@ function allowed(d,s){
  if(s.rider?.id)for(const o of [...d.orders,...d.requests]){
   if(o.owner!==s.rider.id||o.status!=='مؤكد')continue
   const t=o.trip?d.trips.find(t=>t.id===o.trip):o
-  if(t&&t.state!=='انتهت'&&Date.now()>=t.start-3600000&&Date.now()<t.end)names.add(t.car)
+  if(t&&t.state!=='انتهت'&&Date.now()>=t.start&&Date.now()<t.end)names.add(t.car)
  }
  return d.users.filter(v=>v.cap&&v.imei&&(s.user==='admin'||s.user===v.name||names.has(v.name)))
 }

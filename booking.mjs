@@ -51,7 +51,7 @@ export function carInfo(v,p,users=[]){
 const tracking=(d,o)=> {
  const t=o.trip?d.trips.find(x=>x.id===o.trip):o
  const v=vehicle(d,t?.car)
- if(o.status===confirmed&&t.state!=='انتهت'&&Date.now()>=t.start-3600000&&Date.now()<t.end&&v?.gps&&v.expiry>Date.now())return v.gps
+ if(o.status===confirmed&&t.state!=='انتهت'&&Date.now()>=t.start&&Date.now()<t.end&&v?.gps&&v.expiry>Date.now())return v.gps
 }
 export function gpsLink(d,s,key){
  const o=[...d.orders,...d.requests].find(x=>x.id===key)
@@ -64,6 +64,10 @@ export function perform(d,p,s){
  const mayEdit=o&&(admin||owned(s,o))&&!o.boarded&&t.state==='مفتوحة'&&valid(o)
  switch(p.action){
  case 'itrackConfig':configure(d,p,s);break
+ case 'seatMode':
+ check(admin&&t&&t.state==='مفتوحة'&&typeof p.enabled==='boolean')
+ t.seatSelection=p.enabled
+ break
  case 'googleConfig':
  check(admin&&s.safe,'استخدم اتصالا آمنا لحفظ بيانات جوجل')
  check(/^[\w-]+\.apps\.googleusercontent\.com$/.test(p.clientId))
@@ -78,7 +82,14 @@ export function perform(d,p,s){
  const edit=p.action==='editBooking'
  check(edit?mayEdit:rider&&!o,'سجل الدخول بجوجل أولا')
  check(t&&t.state==='مفتوحة'&&t.start>Date.now(),'الرحلة غير متاحة')
- const from=+p.from,to=+p.to,seats=p.seats,names=p.names.map(label)
+ const from=+p.from,to=+p.to,names=p.names.map(label)
+ let seats=p.seats
+ if(!admin&&t.seatSelection===false){
+  const used=new Set(d.orders.filter(a=>a!==o&&a.trip===t.id&&valid(a)&&overlaps(a,{from,to})).flatMap(a=>a.seats))
+  const pool=new Set([...(o?.seats||[]),...Array.from({length:t.cap},(_,i)=>i+1)])
+  seats=[...pool].filter(n=>!used.has(n)).slice(0,names.length)
+  check(seats.length===names.length,'عدد المقاعد المتاحة غير كاف')
+ }else check(Array.isArray(seats),'تم تفعيل اختيار المقاعد افتح الرحلة من جديد')
  check(t.stops[from]&&t.stops[to]&&from<to)
  check(seats.length&&names.length===seats.length&&names.every(Boolean)&&new Set(seats).size===seats.length&&seats.every(n=>Number.isInteger(n)&&n>=1&&n<=t.cap),'اختار المقاعد واكتب اسم كل راكب')
  check(!d.orders.some(a=>a!==o&&a.trip===t.id&&valid(a)&&overlaps(a,{from,to})&&a.seats.some(n=>seats.includes(n))),'المقعد محجوز في الجزء ده اختار مقعد تاني')

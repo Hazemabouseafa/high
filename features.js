@@ -86,20 +86,20 @@ function startBooking(t,o){
  if(from>=t.stops.length-1)from=0
  let to=o?.to??t.stops.indexOf(filter.to)
  seatForm={from,to:to>from?to:t.stops.length-1,seats:o?[...o.seats]:[],order:o?.id||'',name:o?.name||db.rider?.name||'',phone:o?.phone||db.rider?.phone||'',names:{},pin:o?.pin||null}
- o?.seats.forEach((n,i)=>seatForm.names[n]=o.names[i])
+ o?.seats.forEach((n,i)=>seatForm.names[autoMode(t)?i+1:n]=o.names[i])
  go('book',t.id)
 }
 const field=(n,l,value,type='text')=>inp(n,l,type,'value="'+safe(value||'')+'"')
 function booking(t){
  const f=seatForm
- return `<form id="reserve"><h2>اختار مقعدك</h2><div class="row ice">${sel('fromStop','من',t.stops.slice(0,-1),t.stops[f.from])}${sel('toStop','إلى',t.stops.slice(f.from+1),t.stops[f.to])}</div>
- <div id="seating">${cabin(t,false)}</div>
+ return `<form id="reserve"><h2>${autoMode(t)?'بيانات الركاب':'اختار مقعدك'}</h2><div class="row ice">${sel('fromStop','من',t.stops.slice(0,-1),t.stops[f.from])}${sel('toStop','إلى',t.stops.slice(f.from+1),t.stops[f.to])}</div>
+ <div id="seating">${seatPanel(t)}</div>
  <div class="box">${field('name','اسم صاحب الحجز',f.name)}${field('phone','رقم الموبايل',f.phone,'tel')}
  <div id="people">${namesForm(t)}</div>
  <h3>مكان الصعود</h3>${B('stationOnly','من المحطة','bus',!f.pin?'blue':'outline')}${B('pickSpot','من موقعي','map-pin',f.pin?'blue':'outline')}<div id="pinText">${f.pin?'الموقع محدد · بانتظار موافقة السائق':''}</div>
  <div class="row ice">سعر المقعد ثابت · ${t.price} ج.م</div>${submit(f.order?'حفظ التعديل':'إرسال طلب الحجز','send')}</div></form>`
 }
-function namesForm(t){return seatForm.seats.map(n=>field('seat'+n,'اسم الراكب · مقعد '+num(n),seatForm.names[n]|| (n===seatForm.seats[0]?$('#reserve [name=name]')?.value||seatForm.name:''))).join('')+`<div class="row ice">الدفع كاش <b>${seatForm.seats.length*t.price} ج.م</b></div>`}
+function namesForm(t){return seatForm.seats.map(n=>field('seat'+n,(autoMode(t)?'اسم الراكب ':'اسم الراكب · مقعد ')+num(n),seatForm.names[n]|| (n===seatForm.seats[0]?$('#reserve [name=name]')?.value||seatForm.name:''))).join('')+`<div class="row ice">الدفع كاش <b>${seatForm.seats.length*t.price} ج.م</b></div>`}
 function mine(){
  if(!db.rider)return googlePanel()
  return `<div class="box row"><div><b>${safe(db.rider.name)}</b><small>${safe(db.rider.email)}</small></div>${B('logout','خروج','log-out')}</div><h2>رحلاتي</h2>${B('services','حجز جديد','plus','blue')}
@@ -108,7 +108,7 @@ function mine(){
 function trackLink(o){
  const ride=trip(o.trip)||o
  if(o.status!=='مؤكد'||ride.state==='انتهت'||ride.end<=Date.now())return ''
- if(ride.start>Date.now()+3600000)return '<small style="color:inherit">التتبع متاح قبل الرحلة بساعة</small>'
+ if(ride.start>Date.now())return '<small style="color:inherit">التتبع يبدأ في موعد الرحلة</small>'+(ride.start-Date.now()<=3600000&&!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):'')
  return `<div class="actions">${o.track?'<a target="_blank" rel="noreferrer" class="gps" href="/track/'+o.id+'">تتبع العربية في iTrack ↗</a>':''}${!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):''}</div>`
 }
 
@@ -160,7 +160,7 @@ function afterFeatures(){
  }
  document.querySelectorAll('[data-request]').forEach(el=>{
  const r=db.requests.find(x=>x.id===el.dataset.request)
- pins(basicMap(el),[[r.startPin,'الانطلاق','#0084d8'],[r.endPin,'الوصول','#ff7200'],[r.location?.point,'موقع الراكب','#15946b']])
+ requestMap(el,r)
  })
  document.querySelectorAll('[data-meet]').forEach(el=>{
  const o=db.orders.find(x=>x.id===el.dataset.meet)
@@ -241,7 +241,7 @@ function specialClick(a,id){
 function setSpot(point){seatForm.pin=point;$('#pinText').textContent='الموقع محدد · بانتظار موافقة السائق';$('[data-a=stationOnly]').className='outline';$('[data-a=pickSpot]').className='blue'}
 function redrawSeats(){
  const t=trip(chosen)
- $('#seating').innerHTML=cabin(t,false);$('#people').innerHTML=namesForm(t)
+ $('#seating').innerHTML=seatPanel(t);$('#people').innerHTML=namesForm(t)
 }
 async function uploadVehiclePhoto(f,p,file){
  const btn=f.querySelector('button:not([type=button])')
@@ -260,8 +260,8 @@ async function uploadVehiclePhoto(f,p,file){
 function specialSubmit(f,p){
  if(f.id==='reserve'){
  const {order,seats,from,to,pin}=seatForm
- if(!seats.length){msg('اختار مقعد الأول');return true}
- run(order?'editBooking':'book',{order,trip:chosen,seats,from,to,pin,name:p.name,phone:p.phone,names:seats.map(n=>p['seat'+n])});return true
+ if(!seats.length){msg(autoMode(trip(chosen))?'مفيش مقاعد متاحة بين المحطتين دول':'اختار مقعد الأول');return true}
+ run(order?'editBooking':'book',{order,trip:chosen,seats:autoMode(trip(chosen))?undefined:seats,from,to,pin,name:p.name,phone:p.phone,names:seats.map(n=>p['seat'+n])});return true
  }
  if(f.id==='vehicle'||f.id==='car'){
   p.expiry=Date.parse(p.expiry)
@@ -277,7 +277,13 @@ function specialSubmit(f,p){
 }
 
 let gpsTimer,gpsVersion=0
+let scheduleTimer
 function liveFleet(){
+ clearTimeout(scheduleTimer)
+ if(page==='mine'&&db.rider){
+  const now=Date.now(),next=[...db.orders.map(o=>trip(o.trip)),...db.requests].filter(Boolean).flatMap(t=>[t.start-3600000,t.start,t.end]).filter(at=>at>now).sort((a,b)=>a-b)[0]
+  if(next&&next-now<2147483000)scheduleTimer=setTimeout(()=>{if(page==='mine'){render(false);run()}},next-now+50)
+ }
  clearTimeout(gpsTimer)
  const version=++gpsVersion
  if(!db.user&&!db.rider)return
@@ -306,7 +312,7 @@ function liveFleet(){
   for(const target of targets){
    const {map,panel,markers,ride}=target
    panel.replaceChildren()
-   const active=(rows||[]).filter(r=>!ride||r.car===ride.car)
+   const active=(rows||[]).filter(r=>!ride||r.car===ride.car&&(db.user||ride.state!=='انتهت'&&Date.now()>=ride.start&&Date.now()<ride.end))
    for(const [name,m] of markers)if(!active.some(r=>r.car===name&&r.point)){m.remove();markers.delete(name)}
    if(!rows)panel.textContent='تعذر تحديث التتبع'
    for(const r of active){
@@ -387,7 +393,7 @@ function toolsHS(){
   const list=(db.alerts||[]).map(a=>'<button class="hsAlert" data-notice="'+safe(a.id)+'">'+safe(a.body)+'<small>'+new Date(a.at).toLocaleString('ar-EG')+'</small></button>').join('')
   pop('<h2>التطبيق والإشعارات</h2><div class="actions"><button id="hsInstall">تثبيت التطبيق</button>'+(logged?'<button id="hsPush">'+(db.subscribed?'إيقاف إشعارات الجهاز':'تفعيل إشعارات الجهاز')+'</button>':'')+'</div><p id="hsHelp"></p>'+(logged?list||'لا توجد إشعارات حتى الآن':'سجّل الدخول لاستقبال إشعارات الرحلات'))
   $('#hsInstall').onclick=async()=>{
-   if(installHS){await installHS.prompt();installHS=null}
+   if(installHS){await installApp()}
    else $('#hsHelp').textContent=matchMedia('(display-mode: standalone)').matches?'التطبيق مثبّت':'من قائمة المتصفح اختار تثبيت التطبيق، أو على آيفون اختار مشاركة ثم إضافة للشاشة الرئيسية.'
   }
   if(logged)$('#hsPush').onclick=()=>{dialog.close();toggleHS()}
@@ -401,5 +407,68 @@ function openHS(id){
  go(db.user?admin()?db.requests.some(r=>r.id===id)?'quotes':'orders':'drive':'mine')
  const el=[...document.querySelectorAll('[data-booking],[data-request],[data-id]')].find(n=>[n.dataset.booking,n.dataset.request,n.dataset.id].includes(id))
  if(el){el.scrollIntoView({block:'center'});el.style.outline='3px solid #ff892e'}
+}
+
+
+function autoMode(t){return !admin()&&t.seatSelection===false}
+function autoPeople(t){
+ const f=seatForm,count=seatInfo(t,f.from,f.to,false,f.order).filter(x=>!x).length
+ f.seats=Array.from({length:Math.min(count,Math.max(1,f.seats.length))},(_,i)=>i+1)
+ if(!count)return '<p>مفيش مقاعد متاحة بين المحطتين دول</p>'
+ return '<label>عدد الركاب<select id="autoQty">'+Array.from({length:count},(_,i)=>'<option '+(i+1===f.seats.length?'selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label><p>هنحدد المقاعد تلقائيًا حسب المتاح.</p>'
+}
+function seatPanel(t){return autoMode(t)?autoPeople(t):cabin(t,false)}
+const roadCache=new Map()
+function requestMap(el,r){
+ const m=basicMap(el)
+ m.scrollWheelZoom.enable()
+ m.dragging.enable()
+ m.touchZoom.enable()
+ pins(m,[[r.startPin,'الانطلاق','#0084d8'],[r.endPin,'الوصول','#ff7200'],[r.location?.point,'موقع الراكب','#15946b']])
+ const status=document.createElement('small')
+ el.after(status)
+ let moved=false
+ m.on('dragstart',()=>moved=true)
+ el.addEventListener('wheel',()=>moved=true,{passive:true})
+ const load=async()=>{
+  const key=JSON.stringify([r.id,r.startPin,r.endPin])
+  status.textContent='جاري تحميل مسار القيادة…'
+  try{
+   if(roadCache.size>=100&&!roadCache.has(key))roadCache.delete(roadCache.keys().next().value)
+   if(!roadCache.has(key))roadCache.set(key,fetch(baseHS+'api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'privateRoad',order:r.id})}).then(x=>x.json()))
+   const result=await roadCache.get(key)
+   if(!result.road)throw Error()
+   if(!el.isConnected)return
+   const line=L.polyline(roadFor(result),{color:'#0073bc',weight:5,interactive:false}).addTo(m)
+   m.attributionControl.addAttribution('OSRM')
+   if(!moved&&!el.querySelector('.gpsBus'))m.fitBounds(line.getBounds().extend(m.getBounds()),{maxZoom:16})
+   status.textContent='مسار القيادة · '+(result.road.distance/1000).toFixed(1)+' كم'
+  }catch{
+   roadCache.delete(key)
+   status.innerHTML='<button type="button">تعذر تحميل الطريق · إعادة المحاولة</button>'
+   status.firstChild.onclick=load
+  }
+ }
+ const show=()=>{if(el.isConnected){m.invalidateSize();load()}}
+ if(!window.IntersectionObserver)return show()
+ const observer=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){observer.disconnect();show()}})
+ m.once('unload',()=>observer.disconnect())
+ observer.observe(el)
+}
+function installVisible(){
+ const btn=document.getElementById('installHome')
+ if(btn)btn.hidden=!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||localStorage.getItem('hs-installed'))
+}
+window.addEventListener('appinstalled',()=>{localStorage.setItem('hs-installed','1');installHS=null;installVisible();dialog.close()})
+window.addEventListener('beforeinstallprompt',()=>{localStorage.removeItem('hs-installed');installVisible()})
+async function installApp(){
+ if(installHS){
+  const prompt=installHS
+  installHS=null
+  await prompt.prompt()
+  return
+ }
+ const apple=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+ pop('<div class="installBox"><img width="84" height="84" src="'+baseHS+'icon-192.png" alt="High Speed"><h2>تحميل تطبيق High Speed</h2><p>'+(apple?'افتح الموقع في Safari واضغط مشاركة، ثم إضافة إلى الشاشة الرئيسية، وبعدها إضافة.':!isSecureContext?'افتح الموقع عبر HTTPS عشان تقدر تثبّت التطبيق.':'من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو الاختيار مش ظاهر جرّب فتح الموقع في Chrome أو Edge.')+'</p></div>')
 }
 

@@ -95,7 +95,7 @@ function api(d,p,s,road){
   const points=p.points, times=p.times
   check(points.length===stops.length&&points.every(x=>Array.isArray(x)&&x.length===2&&x.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i?180:85))))
   check(times.length===stops.length&&times[0]===start&&times.at(-1)===end&&times.every((v,i)=>Number.isFinite(v)&&(!i||v>times[i-1])),'راجع ترتيب مواعيد المحطات')
-  trips.push({id:token(),points,times,road,car:v.name,cap:v.cap,stops,start,end,price:+p.price,state:'مفتوحة'});break
+  trips.push({id:token(),seatSelection:p.seatSelection!==false,points,times,road,car:v.name,cap:v.cap,stops,start,end,price:+p.price,state:'مفتوحة'});break
  }
  case 'accept':case 'reject':
   check(admin&&o?.status==='قيد المراجعة')
@@ -223,6 +223,12 @@ const server=http.createServer(async(req,res)=>{
   return send({url:saveVehiclePhoto(dir,Buffer.concat(chunks))})
  }
  if(p.action==='positions')return send(await positions(()=>db,s))
+ if(p.action==='privateRoad'){
+  const request=db.requests.find(r=>r.id===p.order)
+  check(request&&(s.user==='admin'||(s.rider?.id&&s.rider.id===request.owner)||(s.user&&s.user===request.car&&request.status==='مؤكد')))
+  try{return send({road:await directions([request.startPin,request.endPin])})}
+  catch{return send({error:'تعذر تحميل الطريق'})}
+ }
  let road
  if(p.action==='trip'){
   api(structuredClone(db),p,s)

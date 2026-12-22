@@ -49,3 +49,20 @@ test('provider failures do not expose secrets',async()=>{
  assert.equal(result.positions[0].state,'error')
  assert.ok(!JSON.stringify(result).includes('secret'))
 })
+
+test('scheduled start gates fixed and private tracking even before driver departure',async()=>{
+ const d=fixture(),get=createTracker(async()=>{throw Error('offline')})
+ const t=d.trips[0]
+ t.start=Date.now()+60000
+ const read=()=>d
+ assert.deepEqual((await get(read,rider)).positions,[])
+ assert.equal((await get(read,admin)).positions.length,2)
+ assert.equal((await get(read,{user:'a'})).positions.length,1)
+ d.orders=[]
+ d.requests=[{...t,owner:'r',status:'مؤكد'}]
+ assert.deepEqual((await get(read,rider)).positions,[])
+ d.requests[0].start=Date.now()
+ assert.equal((await get(read,rider)).positions.length,1)
+ d.requests[0].state='انتهت'
+ assert.deepEqual((await get(read,rider)).positions,[])
+})

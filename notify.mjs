@@ -73,7 +73,8 @@ export function reminders(d,rows,now=Date.now()){
   const t=o.trip?d.trips.find(x=>x.id===o.trip):o
   if(!t||o.boarded||o.status!=='مؤكد'||t.state==='انتهت'||now<t.start-3600000||now>=t.end)continue
   const add=(kind,body)=>out.push({who:rider(o),id:o.id,at:now,body,kind})
-  if(now<t.start&&t.state==='مفتوحة'&&!o.reminded)add('reminded','رحلتك خلال ساعة · تقدر تتابع العربية الآن')
+  if(now<t.start&&t.state==='مفتوحة'&&!o.reminded)add('reminded','رحلتك خلال ساعة · التتبع يبدأ في الموعد المحدد')
+  if(now<t.start)continue
   const point=o.trip?(o.pickup==='من موقعه'?o.pin:t.points?.[o.from]):o.startPin
   const car=rows.find(v=>v.car===t.car&&v.state==='live'&&now-v.at<120000)
   if(o.near||!point||!car||o.pickup==='بانتظار السائق')continue
@@ -118,7 +119,7 @@ export function notifier(read,save,positions,broadcast){
    const d=read(),now=Date.now()
    if(d.itrack&&entries(d).some(o=>{
     const t=o.trip?d.trips.find(t=>t.id===o.trip):o
-    return t&&!o.near&&!o.boarded&&o.status==='مؤكد'&&t.state!=='انتهت'&&now>=t.start-3600000&&now<t.end
+    return t&&!o.near&&!o.boarded&&o.status==='مؤكد'&&t.state!=='انتهت'&&now>=t.start&&now<t.end
    }))send((await positions(read,{user:'admin'})).positions)
   }catch{console.warn('Reminder update failed')}finally{busy=false}
  }

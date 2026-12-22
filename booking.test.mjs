@@ -37,6 +37,8 @@ test('only the confirmed rider can open a current tracking link',()=>{
  const change={action:'vehicle',kind:'fixed',name:trip.car,gps:'https://www.itrack.top/page/share.jsp?token=example-only',expiry:Date.now()+7200000}
  assert.throws(()=>perform(db,change,driver))
  perform(db,change,admin)
+ assert.ok(!gpsLink(db,second,o.id))
+ trip.start=Date.now()
  assert.equal(gpsLink(db,second,o.id),change.gps)
  assert.ok(!gpsLink(db,rider,o.id))
  assert.ok(!JSON.stringify(view(db,{})).includes('example-only'))
@@ -49,4 +51,23 @@ test('Google application settings never return the client secret',()=>{
  perform(db,settings,{...admin,safe:true})
  assert.ok(!JSON.stringify(view(db,admin)).includes(settings.secret))
  assert.ok(!JSON.stringify(view(db,rider)).includes(settings.clientId))
+})
+
+test('only admin controls each trip and automatic seats respect overlapping legs',()=>{
+ const start=Date.now()+600000
+ const d={orders:[],requests:[],users:[],trips:['test','next'].map(id=>({id,start,cap:2,stops:['A','B','C'],state:'مفتوحة'}))}
+ const mode={action:'seatMode',trip:'test',enabled:false}
+ assert.throws(()=>perform(d,mode,rider))
+ perform(d,mode,admin)
+ assert.equal(d.trips[1].seatSelection,undefined)
+ perform(d,{...p,seats:[2]},rider)
+ assert.deepEqual(d.orders[0].seats,[1])
+ perform(d,{...p,from:1,to:2},second)
+ assert.deepEqual(d.orders[0].seats,[1])
+ perform(d,{...p,to:2},rider)
+ assert.deepEqual(d.orders[0].seats,[2])
+ assert.throws(()=>perform(d,p,second))
+ perform(d,{...mode,enabled:true},admin)
+ assert.equal(d.trips[0].seatSelection,true)
+ assert.equal(d.orders.length,3)
 })

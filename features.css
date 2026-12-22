@@ -10,3 +10,7 @@
 #hsInstall,#hsPush,.hsAlert{padding:12px;background:#e4f4fc;color:#092847;border-radius:12px;margin-bottom:10px}
 .hsAlert{width:100%;text-align:right;display:grid;gap:5px}
 #profile{max-width:520px;margin:12vh auto}
+
+#installHome{margin:12px auto 20px;display:flex}#installHome[hidden]{display:none}.installBox{text-align:center;padding:16px}.installBox img{border-radius:20px}.departure{flex-wrap:wrap}.departure [data-a=seatMode]{font-size:13px;padding:8px 12px}.preview input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#007abe}.map[data-request]{height:clamp(270px,40vh,440px);touch-action:none;cursor:grab}.map[data-request]:active{cursor:grabbing}
+
+.stage #installHome{margin:0;padding:9px 14px;background:#fff;color:#073452;font-size:14px;white-space:nowrap}@media(max-width:1100px){.stage #installHome{font-size:12px;padding:7px;gap:4px}.stage #installHome svg{width:15px}.stage header{gap:4px}}@media(max-width:400px){.stage #installHome svg{display:none}.stage #installHome{font-size:11px;padding:7px 5px}}

@@ -40,6 +40,8 @@ test('reminders are sent once, only for confirmed passengers near a fresh GPS fi
  const list=reminders(d,[],now)
  assert.equal(list.length,1)
  queue(d,list)
+ assert.deepEqual(reminders(d,[car],now),[])
+ d.trips[0].start=now
  for(const row of [{...car,at:now-200000},{...car,point:[30.1,31]},{...car,state:'offline'}])assert.deepEqual(reminders(d,[row],now),[])
  const next=reminders(d,[car],now)
  assert.equal(next[0].kind,'near')
