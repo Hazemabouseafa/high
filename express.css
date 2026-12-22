@@ -550,3 +550,23 @@ article.box .orange{min-width:110px}
 .stage .dock #search .datePicker input{position:absolute;height:100%;width:100%;padding:0;inset:0;margin:0}
 .datePicker{cursor:pointer}
 @media(forced-colors:active){.stage .dock #search .datePicker input{opacity:1;position:static}.travelDate{display:none}}
+
+/* Keep both navigation rows above the route map. */
+.stage>header:not(.photo){
+ position:fixed;inset:0 0 auto;z-index:1050;isolation:isolate
+}
+.stage>header::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:#062431;opacity:0;transition:opacity .2s ease
+}
+.stage>header.scrolled::before{opacity:1;box-shadow:0 5px 16px #021e3024}
+#routes{scroll-margin-top:clamp(76px,10.3vh,104px)}
+@media(max-width:850px){
+ .stage>header::before{bottom:-48px}
+ #routes{scroll-margin-top:124px}
+}
+@media(max-width:700px){
+ .stage>header::before{bottom:-44px}
+ #routes{scroll-margin-top:111px}
+}
+@media(prefers-reduced-motion:reduce){.stage>header::before{transition:none}}

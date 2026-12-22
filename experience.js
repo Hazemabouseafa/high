@@ -58,6 +58,7 @@ function updateTravelDate(){
  dateText.textContent=input.value?new Date(input.value+'T12:00').toLocaleDateString(lang?'en-GB':'ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric'}):lang?'Choose date':'اختار التاريخ'
 }
 function applyExperience(){
+ syncHomeHeader()
  updateTravelDate()
  document.body.dataset.surface=db.user?admin()?'admin':'driver':page
  document.body.dataset.page=page
@@ -91,3 +92,9 @@ function applyExperience(){
  const brandEl=$('.stage .brand')
  if(brandEl)brandEl.setAttribute('aria-label','High Speed Transportation')
 }
+
+function syncHomeHeader(){
+ document.querySelector('.stage > header')?.classList.toggle('scrolled',window.scrollY>8)
+}
+window.addEventListener('scroll',syncHomeHeader,{passive:true})
+window.addEventListener('pageshow',syncHomeHeader)
