@@ -10,7 +10,7 @@ export function configure(d,p,s){
 function allowed(d,s){
  const names=new Set()
  if(s.rider?.id)for(const o of [...d.orders,...d.requests]){
-  if(o.owner!==s.rider.id||o.status!=='مؤكد')continue
+  if(o.droppedAt||o.owner!==s.rider.id||o.status!=='مؤكد')continue
   const t=o.trip?d.trips.find(t=>t.id===o.trip):o
   if(t&&t.state!=='انتهت'&&Date.now()>=t.start&&Date.now()<t.end)names.add(t.car)
  }

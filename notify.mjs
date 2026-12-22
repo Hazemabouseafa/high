@@ -59,11 +59,12 @@ export function events(before,d,p,s={}){
    add(admin,'تم إلغاء الحجز · '+detail,o.id)
    if(t.car)add(vehicle(t),'تم إلغاء الحجز · '+detail,o.id)
   }
+  if(p.action==='dropoff')add(rider(o),'تم تأكيد النزول وإغلاق الحجز',o.id)
   if(p.action==='pickup')add(rider(o),'مكان الركوب · '+o.pickup,o.id)
  }
  if(['advance','privateAdvance'].includes(p.action)){
   const trip=p.action==='advance'?d.trips.find(x=>x.id===p.trip):o
-  for(const x of all)if((x===trip||x.trip===trip.id)&&x.status==='مؤكد')add(rider(x),'الرحلة '+trip.state,x.id)
+  for(const x of all)if((x===trip||x.trip===trip.id)&&x.status==='مؤكد'&&!x.droppedAt)add(rider(x),'الرحلة '+trip.state,x.id)
  }
  return result
 }

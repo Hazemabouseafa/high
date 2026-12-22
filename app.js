@@ -84,7 +84,7 @@ function client(){
 const loginPass=inp('pass','كلمة المرور','password','autocomplete="current-password"')
 const pass=inp('pass','كلمة المرور','password','minlength="12"')
 
-function status(o){return `<span class="pill ${pending(o)?'wait':o.status==='مرفوض'?'bad':''}">${o.boarded?'تم الصعود':o.status}</span>`}
+function status(o){return `<span class="pill ${pending(o)?'wait':o.status==='مرفوض'?'bad':''}">${o.closed?'تم الإغلاق':o.boarded?'تم الصعود':o.status}</span>`}
 const titles={seating:'توزيع المقاعد',quotes:'الرحلات الخاصة',dash:'نظرة عامة',trips:'الرحلات',orders:'طلبات الحجز',cars:'السيارات',settings:'الإعدادات',add:'إضافة رحلة'}
 function ops(){
  const {orders,trips,cars}=db,t=trip(chosen)||trips.find(t=>t.state!=='انتهت')||trips[0],today=trips.filter(x=>day(x.start)===day(Date.now()))
@@ -112,7 +112,7 @@ function driver(){
  let list=page==='manifest'
  return head+`<section class="narrow"><h2>${I(list?'users':'calendar-days')} ${list?'قائمة الركاب':'رحلات السيارة'}</h2><select id="choose">${ts.map(x=>`<option value="${x.id}" ${t===x?'selected':''}>${date(x.start)} · ${time(x.start)} · ${path(x)}</option>`).join('')}</select>${list?'':mapEl(t)}
  <div class="row ice"><b>${path(t)}</b>${time(t.start)} · ${t.state}</div>
- ${rideTools(t)}${orders.filter(o=>list?o.status==='مؤكد':pending(o)).map(o=>`<div class="box">${list?'':'<strong class="alert">طلب حجز جديد</strong>'}<div class="row"><div><b>${o.name}</b><small>HS-${o.id.slice(0,6)} · ${o.stop} · مقاعد ${o.seats.map(num)}</small>${status(o)}</div><a href="tel:${o.phone}">${I('phone')}</a>${list&&!o.boarded&&t.state!=='انتهت'?B('board','تسجيل الصعود','check','orange',o.id):''}</div></div>`).join('')|| (list?empty:'')}
+ ${rideTools(t)}${orders.filter(o=>list?o.status==='مؤكد':pending(o)).map(o=>`<div class="box">${list?'':'<strong class="alert">طلب حجز جديد</strong>'}<div class="row"><div><b>${o.name}</b><small>HS-${o.id.slice(0,6)} · ${o.stop} · مقاعد ${o.seats.map(num)}</small>${status(o)}</div><a href="tel:${o.phone}">${I('phone')}</a>${list?boardingAction(o,t):''}</div></div>`).join('')|| (list?empty:'')}
  ${B(list?'drive':'manifest',list?'عرض الخريطة':'قائمة الركاب','users','blue',t.id)}
  ${t.state!=='انتهت'?B('advance',t.state==='مفتوحة'?'بدء الرحلة':'إنهاء الرحلة','play','navy',t.id):''}${privateList()}</section>`
 }
@@ -197,6 +197,11 @@ document.onclick=e=>{
  const {a,id}=b.dataset,i=+id
  if(a==='home'&&staffEntry)return location.assign('/')
  if(a==='installApp')return installApp()
+ if(a==='dropoff'){
+  const booking=db.orders.find(o=>o.id===id)
+  if(booking&&confirm('تأكيد نزول كل ركاب الحجز وإغلاقه؟\n'+booking.names.join('، ')))run('dropoff',{order:id})
+  return
+ }
  if(a==='seatMode')return run('seatMode',{trip:id,enabled:trip(id).seatSelection===false})
  if(a==='googleLogin'){
   sessionStorage.removeItem(intentKey)

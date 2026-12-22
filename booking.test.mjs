@@ -71,3 +71,22 @@ test('only admin controls each trip and automatic seats respect overlapping legs
  assert.equal(d.trips[0].seatSelection,true)
  assert.equal(d.orders.length,3)
 })
+
+test('only the assigned driver can close a boarded booking, independently of other riders',()=>{
+ const t={id:'ride',car:driver.user,state:'انطلقت',start:Date.now()-1000,end:Date.now()+600000,cap:14}
+ const o={id:'a',trip:t.id,owner:'a',status:'مؤكد',seats:[1],boarded:true}
+ const d={users:[{name:t.car,cap:14,gps:'fixture',expiry:t.end}],orders:[o,{...o,id:'b',owner:'b',seats:[2]}],requests:[],trips:[t]}
+ const p={action:'dropoff',order:o.id}
+ for(const actor of [admin,rider,{user:'other'}])assert.throws(()=>perform(d,p,actor))
+ o.boarded=false
+ assert.throws(()=>perform(d,p,driver))
+ o.boarded=true
+ perform(d,p,driver)
+ assert.throws(()=>perform(d,p,driver))
+ assert.ok(view(d,rider).orders[0].closed)
+ assert.ok(!gpsLink(d,rider,o.id))
+ assert.equal(view(d,second).orders[0].closed,false)
+ assert.equal(t.state,'انطلقت')
+ t.state='انتهت'
+ assert.ok(view(d,second).orders[0].closed)
+})

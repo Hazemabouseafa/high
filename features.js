@@ -60,26 +60,31 @@ function cabin(t,staff){
  <div class="capacity"><strong>${t.cap-free-held} محجوز</strong><strong>${held} قيد التأكيد</strong><strong>${free} متاح</strong></div>
  <div class="cabin"><div class="glass"></div><div class="chairs"><div class="wheel">◉<small>السائق</small></div>${seats.map((a,i)=>{
  const n=i+1,selected=!staff&&f.seats.includes(n)
- return `<button type="button" class="chair ${a?.state||(selected?'picked':'free')}" ${staff?a?'data-a="seatDetail" data-id="'+a.o.id+'"':'disabled':a?'disabled':'data-a="chair" data-id="'+n+'"'}><b>${num(n)}</b><span>${staff&&a?safe(a.name||a.o.name):selected?'اختيارك':a?.state==='held'?'قيد التأكيد':a?'محجوز':'متاح'}</span>${a?.o?.boarded?'<span>✓ صعد</span>':''}</button>`
+ return `<button type="button" class="chair ${a?.state||(selected?'picked':'free')}" ${staff?a?'data-a="seatDetail" data-id="'+a.o.id+'"':'disabled':a?'disabled':'data-a="chair" data-id="'+n+'"'}><b>${num(n)}</b><span>${staff&&a?safe(a.name||a.o.name):selected?'اختيارك':a?.state==='held'?'قيد التأكيد':a?'محجوز':'متاح'}</span>${a?.o?.closed?'<span>تم الإغلاق</span>':a?.o?.boarded?'<span>✓ صعد</span>':''}</button>`
  }).join('')}</div><div class="tail"></div></div>`
 }
 function manifest(){
  const t=trip(chosen)||db.trips.find(x=>x.state!=='انتهت')||db.trips[0]
  if(!t)return empty
  segment=Math.min(segment,t.stops.length-2)
- return `<div class="seatLayout"><div class="box"><h2>توزيع المقاعد</h2><label>الرحلة<select id="busTrip">${db.trips.map(x=>`<option value="${x.id}" ${x===t?'selected':''}>${x.car} · ${date(x.start)} · ${time(x.start)} · ${path(x)}</option>`).join('')}</select></label><label>جزء الرحلة<select id="leg">${t.stops.slice(0,-1).map((n,i)=>`<option value="${i}" ${segment===i?'selected':''}>${n} ← ${t.stops[i+1]}</option>`).join('')}</select></label><small>اضغط على اسم الراكب لعرض تفاصيل الحجز</small><div class="roster">${seatInfo(t,segment,segment+1,true).map((a,i)=>a?B("seatDetail",num(i+1)+" · "+a.name+(a.o.boarded?" ✓":""),"user-round","",a.o.id):"").join("")}</div></div><div class="box">${cabin(t,true)}</div></div>`
+ return `<div class="seatLayout"><div class="box"><h2>توزيع المقاعد</h2><label>الرحلة<select id="busTrip">${db.trips.map(x=>`<option value="${x.id}" ${x===t?'selected':''}>${x.car} · ${date(x.start)} · ${time(x.start)} · ${path(x)}</option>`).join('')}</select></label><label>جزء الرحلة<select id="leg">${t.stops.slice(0,-1).map((n,i)=>`<option value="${i}" ${segment===i?'selected':''}>${n} ← ${t.stops[i+1]}</option>`).join('')}</select></label><small>اضغط على اسم الراكب لعرض تفاصيل الحجز</small><div class="roster">${seatInfo(t,segment,segment+1,true).map((a,i)=>a?B("seatDetail",num(i+1)+" · "+a.name+(a.o.closed?" · تم الإغلاق":a.o.boarded?" ✓":""),"user-round","",a.o.id):"").join("")}</div></div><div class="box">${cabin(t,true)}</div></div>`
 }
 function orderButtons(o){
  const t=trip(o.trip)
  return `<div class="actions">${active(o)&&!o.boarded&&t.state==='مفتوحة'?B('editRide','تعديل','pencil','outline',o.id)+(admin()?'':B('cancelOrder','إلغاء','x','red',o.id)):''}${admin()&&!o.boarded?B('deleteOrder','حذف','trash','red',o.id):''}</div>`
 }
 const linkPoint=p=>p?`<a rel="noopener noreferrer" target="_blank" href="https://www.openstreetmap.org/?mlat=${p[0]}&mlon=${p[1]}#map=18/${p[0]}/${p[1]}">فتح الموقع ↗</a>`:''
+function boardingAction(o,t){
+ if(o.closed||o.status!=='مؤكد'||t.state==='انتهت')return ''
+ if(!o.boarded)return B('board','تسجيل الصعود','check','orange',o.id)
+ return t.state==='انطلقت'?B('dropoff','تأكيد النزول','check-check','green',o.id):''
+}
 function stopDetails(o){
  return `<div class="box"><b>${o.name}</b> · ${status(o)}<p>${o.stop} ← ${trip(o.trip).stops[o.to]}</p><p>${o.seats?.map((n,i)=>num(n)+' · '+o.names[i]).join('، ')||''}</p><a href="tel:${o.phone}">${o.phone}</a> ${o.qty*trip(o.trip).price} ج.م · كاش
  ${o.pin?'<p>'+o.pickup+' '+linkPoint(o.pin)+'</p>':''}
  ${orderButtons(o)}
  ${admin()&&pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):''}
- ${db.user&&!admin()&&o.status==='مؤكد'&&!o.boarded?B('board','تسجيل الصعود','check','orange',o.id):''}</div>`
+ ${db.user&&!admin()?boardingAction(o,trip(o.trip)):''}</div>`
 }
 function startBooking(t,o){
  let from=o?.from??Math.max(0,t.stops.indexOf(filter.from))
@@ -103,11 +108,11 @@ function namesForm(t){return seatForm.seats.map(n=>field('seat'+n,(autoMode(t)?'
 function mine(){
  if(!db.rider)return googlePanel()
  return `<div class="box row"><div><b>${safe(db.rider.name)}</b><small>${safe(db.rider.email)}</small></div>${B('logout','خروج','log-out')}</div><h2>رحلاتي</h2>${B('services','حجز جديد','plus','blue')}
- ${db.orders.map(o=>{const t=trip(o.trip);return `<div class="ticket" data-booking="${o.id}"><h2>${t.car} · ${o.status}</h2><h3>${o.stop} ← ${t.stops[o.to]}</h3><p>${date(t.start)} · ${time(t.times?.[o.from]||t.start)}</p>المقاعد ${o.seats?.map(num).join('، ')} · ${o.qty*t.price} ج.م كاش <p>${o.pickup||''}</p>${trackLink(o)}</div>${orderButtons(o)}${mapEl(t)}`}).join('')||empty}<h2>الرحلات الخاصة وعروض الأسعار</h2>${privateList()}`
+ ${db.orders.map(o=>{const t=trip(o.trip);return `<div class="ticket" data-booking="${o.id}"><h2>${t.car} · ${o.closed?'<span dir="ltr">Closed</span>':o.status}</h2><h3>${o.stop} ← ${t.stops[o.to]}</h3><p>${date(t.start)} · ${time(t.times?.[o.from]||t.start)}</p>المقاعد ${o.seats?.map(num).join('، ')} · ${o.qty*t.price} ج.م كاش <p>${o.pickup||''}</p>${trackLink(o)}</div>${orderButtons(o)}${mapEl(t)}`}).join('')||empty}<h2>الرحلات الخاصة وعروض الأسعار</h2>${privateList()}`
 }
 function trackLink(o){
  const ride=trip(o.trip)||o
- if(o.status!=='مؤكد'||ride.state==='انتهت'||ride.end<=Date.now())return ''
+ if(o.closed||o.status!=='مؤكد'||ride.state==='انتهت'||ride.end<=Date.now())return ''
  if(ride.start>Date.now())return '<small style="color:inherit">التتبع يبدأ في موعد الرحلة</small>'+(ride.start-Date.now()<=3600000&&!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):'')
  return `<div class="actions">${o.track?'<a target="_blank" rel="noreferrer" class="gps" href="/track/'+o.id+'">تتبع العربية في iTrack ↗</a>':''}${!o.boarded?B('shareLocation',shareId===o.id?'إيقاف المشاركة':'مشاركة موقعي مع السائق','map-pin','blue',o.id):''}</div>`
 }
@@ -126,9 +131,9 @@ function privateList(){
  if(admin()||r.status==='عرض سعر')c+=B('decline','رفض','x','red',r.id)
  c+=B('editPrivate','تعديل','pencil','outline',r.id)
  }
- if(driver&&r.state!=='انتهت')c+=B('privateAdvance',r.state==='انطلقت'?'إنهاء الرحلة':'بدء الرحلة','play','blue',r.id)
+ if(driver&&r.state!=='انتهت')c+=B('privateAdvance',r.state==='انطلقت'?'تأكيد النزول وإنهاء الرحلة':'بدء الرحلة','play','blue',r.id)
  if(!driver&&r.state!=='انطلقت'&&r.state!=='انتهت'&&(admin()||active(r)))c+=B(admin()?'deleteOrder':'cancelOrder',admin()?'حذف':'إلغاء','trash','red',r.id)
- return `<div class="box"><div class="row"><h3>${types[r.kind]} · ${r.name}</h3>${r.state||r.status}</div><p>${date(r.start)} · ${time(r.start)} · ${r.qty} ركاب · <a href="tel:${r.phone}">${r.phone}</a></p><p>من ${linkPoint(r.startPin)} إلى ${linkPoint(r.endPin)}</p><div class="map compact" data-request="${r.id}"></div>
+ return `<div class="box"><div class="row"><h3>${types[r.kind]} · ${r.name}</h3>${db.rider&&r.closed?'<span dir="ltr">Closed</span>':r.state||r.status}</div><p>${date(r.start)} · ${time(r.start)} · ${r.qty} ركاب · <a href="tel:${r.phone}">${r.phone}</a></p><p>من ${linkPoint(r.startPin)} إلى ${linkPoint(r.endPin)}</p><div class="map compact" data-request="${r.id}"></div>
  ${r.price?'<div class="ice">'+r.car+' · '+r.price+' ج.م كاش</div>':''}${db.rider?trackLink(r):''}<div class="actions">${c}</div></div>`
  }).join('')||empty
 }
@@ -294,7 +299,7 @@ function liveFleet(){
   const el=map.getContainer(),a=el.dataset
   const ride=a.map?trip(a.map):a.request?db.requests.find(r=>r.id===a.request):null
   if(el!==fleetEl&&!ride?.car)continue
-  if(!db.user&&!(a.request?[ride]:db.orders.filter(o=>o.trip===ride.id)).some(o=>o.status==='مؤكد'))continue
+  if(!db.user&&!(a.request?[ride]:db.orders.filter(o=>o.trip===ride.id)).some(o=>!o.closed&&o.status==='مؤكد'))continue
   const panel=document.createElement('div')
   panel.className='gpsPanel'
   el.after(panel)

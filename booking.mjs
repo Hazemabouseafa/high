@@ -51,7 +51,7 @@ export function carInfo(v,p,users=[]){
 const tracking=(d,o)=> {
  const t=o.trip?d.trips.find(x=>x.id===o.trip):o
  const v=vehicle(d,t?.car)
- if(o.status===confirmed&&t.state!=='انتهت'&&Date.now()>=t.start&&Date.now()<t.end&&v?.gps&&v.expiry>Date.now())return v.gps
+ if(!o.droppedAt&&o.status===confirmed&&t.state!=='انتهت'&&Date.now()>=t.start&&Date.now()<t.end&&v?.gps&&v.expiry>Date.now())return v.gps
 }
 export function gpsLink(d,s,key){
  const o=[...d.orders,...d.requests].find(x=>x.id===key)
@@ -107,6 +107,11 @@ export function perform(d,p,s){
  }else{check(o?mayEdit:owned(s,r)&&valid(r));x.status='ملغي'}
  live.delete(x.id);break
  }
+ case 'dropoff':
+ check(driver&&o?.boarded&&!o.droppedAt&&o.status===confirmed&&t?.car===s.user&&t.state==='انطلقت','راجع حالة الرحلة وصعود الركاب')
+ o.droppedAt=Date.now()
+ live.delete(o.id)
+ break
  case 'pickup':
  check(driver&&o?.pin&&t.car===s.user&&o.status===confirmed&&!o.boarded&&t.state!=='انتهت')
  o.pickup=p.approve?'من موقعه':'من المحطة';break
@@ -156,7 +161,7 @@ export function view(d,s){
  if(driver&&(o.boarded||!valid(o)||t.state==='انتهت'||o.status!==confirmed))delete rest.pin
  if(loc&&Date.now()-loc.at<90000&&t.end>Date.now()&&t.state!=='انتهت'&&!o.boarded&&o.status===confirmed&&(driver||owned(s,o)))rest.location=loc
  else if(loc&&(o.boarded||t.state==='انتهت'||Date.now()-loc.at>=90000))live.delete(o.id)
- return {...rest,track:!!(owned(s,o)&&tracking(d,o))}
+ return {...rest,closed:o.status===confirmed&&!!(o.droppedAt||t?.state==='انتهت'),track:!!(owned(s,o)&&tracking(d,o))}
  }
  return {user:s.user,rider:s.rider||null,itrackReady:admin&&!!d.itrack,googleReady:!!d.google,clientId:admin?d.google?.clientId:undefined,
  cars:admin?d.users.filter(v=>v.cap).map(v=>({...info(v),imei:v.imei,expiry:v.expiry})):[],
