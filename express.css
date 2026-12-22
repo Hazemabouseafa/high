@@ -388,3 +388,165 @@ output:not([hidden]){bottom:78px;left:18px;max-width:min(420px,92vw)}
  .stage .vista .view{height:92vw;top:36%;background-position:2% center}
  .stage .dock #search .orange svg{display:none}
 }
+
+/* Cairo for reading and numbers, Alexandria for display headings. */
+@font-face{font-family:Trip;src:url(/font) format('woff2');font-style:normal;font-weight:200 1000;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Trip;src:url(/numbers) format('woff2');font-style:normal;font-weight:200 1000;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC}
+:root{--reading:Trip,Alex,Arial,sans-serif;--display:Alex,Trip,Arial,sans-serif;--fire:#ff793f;--line:#dce5e7}
+body{font:550 17px/1.75 var(--reading);font-variant-numeric:tabular-nums;text-rendering:optimizeLegibility;background:#f5f7f7}
+h1,h2,h3,.dashTitle h2,.products strong,.tripSummary strong,.driverTitle strong{font-family:var(--display);letter-spacing:normal;text-wrap:balance}
+h2,.dashTitle h2{font-weight:695;line-height:1.52}
+h3{font-size:19px;line-height:1.65;font-weight:650}
+button,.google{font-family:var(--reading);font-weight:730;line-height:1.55}
+input,select,label{font-family:var(--reading);font-weight:630;line-height:1.55}
+label{font-size:16px}
+input,select{font-size:17px}
+input::placeholder{color:#607984}
+small,.pill{font:605 14px/1.6 var(--reading)}
+b,strong{font-weight:775}
+.brand small{font-family:Arial,sans-serif;font-size:9px;letter-spacing:2px;font-weight:700}
+.stage header nav button,.stage header .headerTools button{font-size:clamp(16px,1.19vw,20px);font-weight:645;line-height:1.5}
+.stage header nav{gap:clamp(22px,2.7vw,54px)}
+.stage header nav button.selected:after,.stage header nav button:hover:after{bottom:-2px;inset-inline:22%;height:3px;border-radius:4px}
+.stage header #installHome{font:670 16px/1.5 var(--reading);padding:8px 18px}
+.stage nav [data-a=googleLogin]{gap:8px}
+.stage nav [data-a=googleLogin]:before{content:'G';background:#fff;color:#163c4c;border-radius:100%;width:20px;height:20px;display:grid;place-items:center;font:800 14px Arial}
+.stage .copy{width:43%;top:41.5%}
+.stage .copy h1{font-family:var(--reading);font-size:clamp(50px,min(6.26vw,10vh),112px);font-weight:840;line-height:1.24;letter-spacing:normal}
+.stage .copy em{font-weight:810}
+.stage .copy h1 i{font-size:.92em;display:inline-block;margin-inline-start:.035em}
+.stage .copy p{font-size:clamp(17px,1.36vw,24px);font-weight:550;line-height:1.75;margin-top:1.15vw;color:#f0f6fa;text-wrap:balance}
+.stage[data-lang=en] .copy h1{font-size:clamp(44px,min(5.1vw,8vh),94px);letter-spacing:-.025em;line-height:1.07}
+.stage .categories button{font-size:clamp(16px,1.21vw,20px);font-weight:670;padding:12px 2.05vw}
+.stage .categories button[aria-pressed=true]{font-weight:790}
+.shotNav{font-family:var(--reading);font-weight:650;color:#fff;font-size:14px}
+.stage .down{font-size:15px;font-weight:620}
+.stage .dock form#search{gap:1.6vw;padding:clamp(20px,1.7vw,32px) clamp(24px,2vw,36px)}
+.stage .dock #search label{font:625 16px/1.45 var(--reading);color:#46606b;position:relative}
+.stage .dock #search label svg{vertical-align:middle;stroke-width:1.9}
+.stage .dock #search :is(select,input),.travelDate{font:760 clamp(19px,1.63vw,27px)/1.47 var(--reading);height:38px;color:var(--deep);margin-top:3px}
+.stage .dock #search select{cursor:pointer;appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23456270' stroke-width='1.8' viewBox='0 0 20 20'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") no-repeat left center;padding-left:21px;text-overflow:ellipsis}
+.stage .dock #search label:last-of-type{padding-right:2vw}
+.stage .dock #search .orange,.privateCall .orange{font:790 clamp(17px,1.35vw,23px)/1.45 var(--reading);color:#122632}
+.stage .dock #search .swap{background:#f2f7f7;border-color:#e1ecec}
+.stage .dock #search label:focus-within{color:var(--sea)}
+.travelDate{display:block;white-space:nowrap;pointer-events:none}
+.stage .dock #search .datePicker input{opacity:0;position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.datePicker input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.datePicker:focus-within .travelDate{outline:2px solid #0597af;outline-offset:2px;border-radius:5px}
+.stage .dock .privateCall small,.sectionHead span,.products small{font:550 16px/1.7 var(--reading)}
+.products strong,.narrow .products strong{font-weight:680}
+.ops aside button{font-size:17px;font-weight:600;padding:13px 16px;gap:14px}
+.ops aside button.blue{font-weight:735}
+.ops aside button svg{width:21px;height:21px}
+.ops .bar{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:22px}
+.dashTitle small{font-size:15px;font-weight:590;margin-bottom:5px}
+.ops .bar>span{font-size:16px;font-weight:620}
+.stats .box,.stats .box:nth-child(2){font-size:17px;font-weight:610}
+.stats strong{font:810 40px/1.25 var(--reading)}
+.dispatch:before{font:670 20px/1.6 var(--display)}
+.ops table,.ops td,.ops th,.departure .row{font-family:var(--reading);font-size:16px}
+.ops th{font-weight:710}
+.ops td{font-weight:570}
+.ops .scroll .actions button,.ops table .actions{font-size:14px}
+.departure small{font-size:14px;font-weight:570}
+.departure .row{font-weight:720}
+.rail,.map .leaflet-tooltip{font-family:var(--reading)}
+.map .leaflet-tooltip{font-size:14px;font-weight:710}
+.chair b{font:790 19px/1.2 var(--reading)}
+.chair span,.wheel small{font:670 13px/1.45 var(--reading)}
+.capacity strong{font:700 15px/1.6 var(--reading)}
+article.box>.row b{font:795 25px/1.4 var(--reading)}
+article.box>.row small{font-size:16px}
+article.box small{font-size:15px}
+article.box .dashed{border-color:#cbdadd}
+article.box .orange{min-width:110px}
+.ticket h2,.ticket h3{font-weight:655;line-height:1.55}
+.ticket p,.auth small,.gpsPanel button{font-family:var(--reading)}
+.ticket p{font-size:17px}
+.ticket .actions button,.ticket .gps{font-size:15px}
+.driverTitle strong,.tripSummary strong{font-size:24px}
+.driverTitle small,.tripSummary small{margin-bottom:6px}
+.auth label{margin-block:18px}
+.auth h2{font-size:23px}
+@media(max-width:1100px){
+ .stage header nav{gap:15px}
+ .stage header nav button,.stage header #installHome{font-size:15px}
+ .stage header #installHome{padding:8px 12px}
+ .stage .copy p{font-size:16px}
+ .stage .dock #search :is(select,input),.travelDate{font-size:19px}
+ .stage .dock #search .orange{font-size:16px}
+ .ops aside button{font-size:15px;gap:8px;padding:10px 12px}
+}
+@media(min-width:701px) and (max-aspect-ratio:13/10){
+ .stage .copy{top:27%;width:51%}
+ .stage .copy h1{font-size:5.6vw}
+ .stage .copy p{font-size:15px}
+}
+@media(max-width:850px){
+ .stage header nav{justify-content:space-around}
+ .stage header nav button{font-size:16px}
+ .stage .dock #search label{font-size:14px}
+ .stage .dock form#search{padding:17px;gap:12px}
+ .stage .dock #search .orange{font-size:15px}
+ .stage .dock #search :is(select,input),.travelDate{font-size:17px}
+ .stats .box,.stats .box:nth-child(2){font-size:15px}
+}
+@media(max-width:700px){
+ body{font-size:16px}
+ .stage header nav{gap:4px;justify-content:space-between}
+ .stage header nav button{font-size:clamp(13px,3.65vw,16px);font-weight:645}
+ .stage header .headerTools button,.stage header #installHome{font-size:13px}
+ .stage header #installHome{padding:6px 10px}
+ .stage nav [data-a=googleLogin]{gap:5px}
+ .stage nav [data-a=googleLogin]:before{width:16px;height:16px;font-size:11px}
+ .stage .copy{top:max(115px,14.4%);width:auto}
+ .stage .copy h1{font-size:clamp(36px,min(11.8vw,5.6vh),55px);line-height:1.16}
+ .stage .copy p{font-size:clamp(13px,3.5vw,16px);margin:10px auto 0;line-height:1.6}
+ .stage[data-lang=en] .copy h1{font-size:clamp(32px,9vw,45px)}
+ .categories button,.stage .categories button{font-size:clamp(12px,3.65vw,16px);padding:8px 0}
+ .stage .dock form#search{padding:14px!important;gap:10px}
+ .stage .dock #search label{font-size:13px}
+ .stage .dock #search :is(select,input),.travelDate{height:29px;font-size:17px;margin:1px 0 0}
+ .stage .dock #search .orange,.stage .dock .privateCall .orange{font-size:15px;gap:5px}
+ .stage .dock #search label:last-of-type{padding-right:0}
+ .stage .down{font-size:13px}
+ .stage .dock .privateCall small,.sectionHead span,.products small{font-size:14px}
+ .stats .box,.stats .box:nth-child(2),.ops .stats .box{font-size:13px}
+ .stats strong{font-size:27px}
+ .ops .bar{padding-bottom:12px}
+ .dashTitle small{font-size:13px}
+ .ops .bar button{font-size:14px}
+ .dispatch:before{font-size:17px}
+ .capacity strong{font-size:13px}
+ .chair span{font-size:12px}
+ .ops table,.ops td,.ops th{font-size:14px}
+ article.box>.row b{font-size:20px}
+ article.box small{font-size:14px}
+ .tripSummary strong,.driverTitle strong{font-size:21px}
+}
+@media(max-width:370px){
+ .stage header #installHome{font-size:11px;padding:5px 7px}
+ .stage nav [data-a=googleLogin]:before{display:none}
+ .stage .dock #search .orange{font-size:14px}
+ .stage .dock #search :is(select,input),.travelDate{font-size:15px}
+ .stage .copy p{font-size:12.5px}
+ .stage .dock #search.blankSearch span{font-size:13px}
+}
+
+@media(min-width:851px) and (min-aspect-ratio:13/10){
+ .stage[data-lang=ar] .copy h1{font-size:min(5.64vw,9.6vh,102px);line-height:1.3}
+ .stage .copy p{margin-top:1.45vw}
+}
+@media(max-width:700px){
+ .stage .copy p{margin-top:15px}
+ .stage .copy h1{line-height:1.2}
+ .stage .dock #search .orange{min-height:46px}
+ body[data-surface=driver] #hsMenu{position:static;min-width:42px;height:42px;box-shadow:none;padding:7px 10px}
+ body[data-surface=driver] header{gap:6px}
+ body[data-surface=driver] header b{font-size:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ body[data-surface=driver] header button{padding:8px}
+}
+.stage .dock #search .datePicker input{position:absolute;height:100%;width:100%;padding:0;inset:0;margin:0}
+.datePicker{cursor:pointer}
+@media(forced-colors:active){.stage .dock #search .datePicker input{opacity:1;position:static}.travelDate{display:none}}

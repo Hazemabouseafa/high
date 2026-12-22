@@ -107,7 +107,7 @@ function editor(){
 }
 function driver(){
  const ts=db.trips,t=trip(chosen)||ts.find(x=>x.state!=='انتهت')||ts[0],orders=db.orders.filter(o=>o.trip===t?.id),count=db.orders.filter(pending).length
- const head=`<header>${B('menu','','menu')}<b>${I('bus')} ${db.user}</b>${B('alerts',count,'bell')}</header>`
+ const head=`<header>${B('menu','','menu')}<b>${I('bus')} ${db.user}</b>${B('alerts',count,'tickets')}</header>`
  if(page==='seating')return head+'<section class="narrow">'+B('drive','رحلات السيارة','arrow-right','blue',chosen)+manifest()+'</section>'
  if(!t)return head+'<section class="narrow">'+privateList()+'</section>'
  let list=page==='manifest'
@@ -189,7 +189,7 @@ async function run(action='view',payload={}){
  }
  if(d.domainMismatch)msg('دومين الموقع مختلف عن PUBLIC_URL في إعدادات النشر')
  if(action==='password'&&admin())msg('تم تغيير كلمة المرور. اسم الدخول الدائم '+db.adminLogin)
- else if(!refresh&&action!=='view')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
+ else if(!refresh&&action!=='view'&&action!=='login')msg(action==='book'?'تم إرسال طلبك للمراجعة':'تم بنجاح')
  }catch(e){console.error(e);msg('تعذر تحميل البيانات')}finally{busy=false;if(publish){publish.disabled=false;publish.textContent='نشر الرحلة'}}
 }
 
@@ -260,6 +260,7 @@ document.onchange=e=>{
  if(e.target.name==='car'&&e.target.closest('#trip')){sync();render(false)}
  if(['from','to'].includes(e.target.name)){let f=$('#search'),t=openTrips().find(x=>x.stops.slice(0,-1).includes(f.from.value)&&x.stops.indexOf(f.to.value)>x.stops.indexOf(f.from.value));if(t)f.day.value=day(t.start)}
  if(e.target.closest('#search')){
+  updateTravelDate()
   const f=$('#search'),p=Object.fromEntries(new FormData(f))
   const t=openTrips().find(x=>x.stops.slice(0,-1).includes(p.from)&&x.stops.indexOf(p.to)>x.stops.indexOf(p.from)&&day(x.start)===p.day)
   if(t){filter=p;if(t.id!==$('#routes .map')?.dataset.map)render(false)}

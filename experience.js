@@ -42,7 +42,23 @@ function labelTools(){
   if(!el.textContent.trim()&&labels[el.dataset.a])el.setAttribute('aria-label',labels[el.dataset.a])
  })
 }
+function updateTravelDate(){
+ const input=document.querySelector('#search input[name=day]')
+ if(!input||typeof input.showPicker!=='function')return
+ let dateText=input.nextElementSibling
+ if(!dateText){
+  input.parentElement.classList.add('datePicker')
+  dateText=document.createElement('span')
+  dateText.className='travelDate'
+  dateText.setAttribute('aria-hidden','true')
+  input.after(dateText)
+  input.addEventListener('click',()=>{try{input.showPicker()}catch{}})
+  input.addEventListener('input',updateTravelDate)
+ }
+ dateText.textContent=input.value?new Date(input.value+'T12:00').toLocaleDateString(lang?'en-GB':'ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric'}):lang?'Choose date':'اختار التاريخ'
+}
 function applyExperience(){
+ updateTravelDate()
  document.body.dataset.surface=db.user?admin()?'admin':'driver':page
  document.body.dataset.page=page
  renderPrivate()

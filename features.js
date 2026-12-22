@@ -394,7 +394,8 @@ function toolsHS(){
  const box=document.getElementById('hsTools')
  const logged=db.user||db.rider
  box.innerHTML='<button id="hsMenu" aria-label="التطبيق والإشعارات">'+I('bell')+(db.alerts?.length||'')+'</button>'
- icons();box.hidden=!logged;box.querySelector('button').onclick=()=>{
+ icons();box.hidden=!logged;if(db.user&&!admin()&&matchMedia('(max-width:700px)').matches)document.querySelector('header')?.append(box.querySelector('button'))
+  document.getElementById('hsMenu').onclick=()=>{
   const list=(db.alerts||[]).map(a=>'<button class="hsAlert" data-notice="'+safe(a.id)+'">'+safe(a.body)+'<small>'+new Date(a.at).toLocaleString('ar-EG')+'</small></button>').join('')
   pop('<h2>التطبيق والإشعارات</h2><div class="actions"><button id="hsInstall">تثبيت التطبيق</button>'+(logged?'<button id="hsPush">'+(db.subscribed?'إيقاف إشعارات الجهاز':'تفعيل إشعارات الجهاز')+'</button>':'')+'</div><p id="hsHelp"></p>'+(logged?list||'لا توجد إشعارات حتى الآن':'سجّل الدخول لاستقبال إشعارات الرحلات'))
   $('#hsInstall').onclick=async()=>{
