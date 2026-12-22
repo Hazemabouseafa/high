@@ -56,7 +56,7 @@ function drawMap(el,t,pick){
 function home(){
  let list=openTrips(),from=unique(list.flatMap(t=>t.stops.slice(0,-1))),to=unique(list.flatMap(t=>t.stops.slice(1)))
  let f=filter.from||from[0],end=filter.to||list[0]?.stops.at(-1),t=list.find(x=>x.stops.slice(0,-1).includes(f)&&x.stops.at(-1)===end&&(!filter.day||day(x.start)===filter.day))||list[0]
- return `<div class="stage" data-ride="${rides[serviceIndex]}" data-lang="${lang?'en':'ar'}"><div class="photo"></div><div class="vista" aria-hidden="true"><div class="view fixed"></div><div class="view bus"></div><div class="view sedan"></div></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${riderEntry()}</nav><div class="headerTools"><button id="installHome" type="button" data-a="installApp" class="blue">${I('download')}${lang?'Install app':'تحميل التطبيق'}</button>${B('lang',lang?'عربي':'EN','globe')}</div></header>
+ return `<div class="stage" data-ride="${rides[serviceIndex]}" data-lang="${lang?'en':'ar'}"><div class="vista" aria-hidden="true"><div class="view fixed"></div><div class="view bus"></div><div class="view sedan"></div></div><header>${brand}<nav>${B('home',lang?'Home':'الرئيسية','house','selected')}${B('services',lang?'Services':'خدماتنا','bus')}${B('mine',lang?'Bookings':'حجوزاتي','ticket')}${riderEntry()}</nav><div class="headerTools"><button id="installHome" type="button" data-a="installApp" class="blue">${I('download')}${lang?'Install app':'تحميل التطبيق'}</button>${B('lang',lang?'عربي':'EN','globe')}</div></header>
  <div class="copy" aria-live="polite">${headline()}</div>
  <div class="dock"><div class="dockHead"><div class="categories">${categoryTabs()}</div>${heroPicker()}</div><div class="privateCall" hidden></div>
  ${!list.length?'<div id="search" class="blankSearch"><span>'+I('calendar-clock')+(lang?'No scheduled departures available.':'مفيش رحلات ثابتة متاحة حاليًا.')+'</span>'+B('services',lang?'Private trips':'استكشف الرحلات الخاصة','arrow-left','orange')+'</div>':`<form id="search">${sel('from',I('map-pin')+(lang?'From':'من'),from,f)}${B('swap','','arrow-right-left','swap')}${sel('to',I('map-pin')+(lang?'To':'إلى'),to,end)}
@@ -124,27 +124,13 @@ function render(reset=true){
  if(reset)window.scrollTo(0,0)
  root.innerHTML=!staffEntry&&db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
  applyExperience();icons()
- if($('.stage')&&!reduced&&$('#routes .map')){
- const wrap=document.createElement('div')
- wrap.className='summit'
- wrap.innerHTML=mapEl(trip($('#routes .map').dataset.map))
- $('.stage').append(wrap)
- }
  document.querySelectorAll('[data-map]').forEach(el=>drawMap(el,trip(el.dataset.map)))
  afterFeatures();liveFleet();toolsHS();installVisible();if(page==='add')sync()
  anim=gsap.context(()=>{
  if(reduced)return
  if($('.stage')){
- const glow=document.createElement('div')
- glow.className='glow'
- glow.innerHTML='<svg viewBox="0 0 1586 992"><path d="M715 409 Q843 385 777 377 C822 361 913 358 865 335 S755 310 877 294" fill="none" stroke="#ffe09b" stroke-width="4" stroke-linecap="round" stroke-dasharray="24 420"/></svg>'
- $('.photo').append(glow)
- gsap.fromTo('.glow path',{strokeDashoffset:24},{strokeDashoffset:-420,duration:3,ease:'power1.inOut',repeat:-1,repeatDelay:.75})
  gsap.from('.copy>*',{opacity:0,y:32,stagger:.16,duration:.85})
  gsap.from('.dock',{opacity:0,y:24,duration:.7,delay:.2})
- const stage=$('.stage'),ctx=gsap.context(()=>{},root)
- import('/cinema.js').then(({journey})=>{if(stage.isConnected)ctx.add(()=>journey(stage))}).catch(console.error)
- return ()=>ctx.revert()
  }else if(reset)gsap.from('article,.stats,.ticket,.auth,.preview',{y:16,opacity:0,duration:.36,stagger:.05})
  },root)
 }
@@ -279,7 +265,7 @@ document.onsubmit=e=>{
  }
  run(f.id,p)
 }
-gsap.registerPlugin(ScrollTrigger)
+
 run()
 new EventSource('/events').onmessage=()=>setTimeout(()=>run(),400)
 setInterval(()=>{if(!document.hidden&&(queued||!busy))run()},12000)
