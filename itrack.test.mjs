@@ -66,3 +66,30 @@ test('scheduled start gates fixed and private tracking even before driver depart
  d.requests[0].state='انتهت'
  assert.deepEqual((await get(read,rider)).positions,[])
 })
+
+test('refresh inventory immediately, isolate unauthorized devices and keep valid fixes',async()=>{
+ const d=fixture()
+ const b=d.users.pop()
+ const get=createTracker(async url=>{
+  assert.equal(url.protocol,'https:')
+  if(url.pathname==='/api/authorization')return Response.json({code:0,record:{access_token:'test'}})
+  const ids=url.searchParams.get('imeis').split(',')
+  if(ids.includes(b.imei))return Response.json({code:10013})
+  return Response.json({code:0,record:[{imei:' '+ids[0]+' ',latitude:'30.123',longitude:'31.234',gpstime:Date.now(),datastatus:'2'}]})
+ })
+ const first=await get(()=>d,admin)
+ assert.equal(first.positions[0].state,'live')
+ d.users.push(b)
+ const result=await get(()=>d,admin)
+ assert.deepEqual(result.positions[0].point,[30.123,31.234])
+ assert.equal(result.positions[1].code,10013)
+ assert.equal((await get(()=>d,{user:'b'})).positions[0].code,undefined)
+})
+test('unknown timestamps never appear live and absent devices are distinct',async()=>{
+ const d=fixture()
+ const get=createTracker(async url=>Response.json({code:0,record:url.pathname.endsWith('authorization')?{access_token:'test'}:[{imei:d.users[0].imei,latitude:30.5,longitude:31.1,datastatus:2}]}))
+ const {positions}=await get(()=>d,admin)
+ assert.equal(positions[0].state,'stale')
+ assert.deepEqual(positions[0].point,[30.5,31.1])
+ assert.equal(positions[1].state,'unlisted')
+})

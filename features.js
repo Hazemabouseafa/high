@@ -16,7 +16,7 @@ function settings(){
  <label>كلمة المرور الجديدة<input type="password" name="pass" autocomplete="new-password" minlength="12" required></label>
  <label>تأكيد كلمة المرور الجديدة<input type="password" name="confirm" autocomplete="new-password" minlength="12" required></label>
  <p>استخدم ١٢ حرفًا على الأقل. بعد الحفظ هتخرج من باقي الأجهزة.</p>
- ${submit('حفظ كلمة المرور','lock')}</form><form class="box" id="itrackConfig"><h2>تتبع السيارات · iTrack</h2><p>${db.itrackReady?'تم حفظ الحساب · راجع حالة الأجهزة في السيارات':'أدخل حساب الموزع ثم أضف رقم الجهاز لكل سيارة'}</p><label>حساب الموزع<input name="account" dir="ltr" required></label><label>كلمة مرور iTrack<input name="password" dir="ltr" type="password" autocomplete="new-password" required></label>${submit('حفظ الحساب','save')}</form><form class="box" id="googleConfig"><h2>تسجيل الدخول باستخدام Google</h2><p>${db.googleReady?'تم حفظ الإعدادات':'لم يتم التفعيل'}</p><label>رابط إعادة التوجيه<input dir="ltr" readonly value="${location.origin}/auth/google/callback"></label>
+ ${submit('حفظ كلمة المرور','lock')}</form><form class="box" id="itrackConfig"><h2>تتبع السيارات · iTrack</h2><p>${db.itrackReady?'الحساب محفوظ · افتح السيارات لمراجعة اتصال كل جهاز':'أدخل حساب الموزع ثم أضف رقم الجهاز لكل سيارة'}</p>${db.itrackReady&&db.cars.some(v=>v.imei)?'<div id="deviceCheck"><p role="status"></p><button type="button" class="outline">اختبار الاتصال بالأجهزة</button></div>':''}<label>حساب الموزع<input name="account" dir="ltr" required></label><label>كلمة مرور iTrack<input name="password" dir="ltr" type="password" autocomplete="new-password" required></label>${submit('حفظ الحساب','save')}</form><form class="box" id="googleConfig"><h2>تسجيل الدخول باستخدام Google</h2><p>${db.googleReady?'تم حفظ الإعدادات':'لم يتم التفعيل'}</p><label>رابط إعادة التوجيه<input dir="ltr" readonly value="${location.origin}/auth/google/callback"></label>
  ${inp('clientId','Google Client ID','text','dir="ltr" value="'+safe(db.clientId||'')+'"')}<label>Google Client Secret<input type="password" name="secret" autocomplete="new-password" placeholder="${db.googleReady?'اتركه فاضي للاحتفاظ بالقيمة السابقة':''}"></label><small>استخدم HTTPS عند إعداد جوجل على السيرفر.</small>${submit('حفظ الإعدادات','save')}</form>`
 }
 const carPicture=v=>v?.photo?`<img class="carPhoto" referrerpolicy="no-referrer" src="${safe(v.photo)}" alt="">`:'<div class="van"></div>'
@@ -37,7 +37,7 @@ function vehicleForm(v){
  ${v?.expiry?'<label><input type="checkbox" name="clearGPS"> إزالة الرابط</label>':''}
  ${submit('حفظ السيارة','save')}</form>`
 }
-function fleet(){return (db.itrackReady&&db.cars.some(v=>v.imei)?'<div class="box"><h3>مواقع السيارات</h3><div class="map" data-fleet></div></div>':'<div class="box">للتتبع أضف حساب iTrack في الإعدادات ورقم الجهاز لكل سيارة.</div>')+B('car','إضافة سيارة','plus','blue')+db.cars.map((v,i)=>`<div class="box row fleet">${carPicture(v)}<div><b>${v.name}</b><small>${types[v.kind]} · ${v.cap} مقعد</small>${v.model||''} ${v.plate||''}</div><div>${v.expiry?v.expiry<Date.now()?'انتهت الصلاحية':v.expiry-Date.now()<86400000?'ينتهي قريبًا':'التتبع ساري':v.imei?'جهاز مرتبط':'بدون رابط'}<small>${v.expiry?new Date(v.expiry).toLocaleString('ar-EG'):''}</small></div>${B('modifyCar','تعديل','pencil','outline',i)}</div>`).join('')}
+function fleet(){return '<div class="box"><h3>مواقع السيارات</h3><div class="map" data-fleet></div></div>'+B('car','إضافة سيارة','plus','blue')+db.cars.map((v,i)=>`<div class="box row fleet">${carPicture(v)}<div><b>${v.name}</b><small>${types[v.kind]} · ${v.cap} مقعد</small>${v.model||''} ${v.plate||''}</div><div>${v.expiry?v.expiry<Date.now()?'انتهت الصلاحية':v.expiry-Date.now()<86400000?'ينتهي قريبًا':'التتبع ساري':v.imei?'جهاز مرتبط':'بدون رابط'}<small>${v.expiry?new Date(v.expiry).toLocaleString('ar-EG'):''}</small></div>${B('modifyCar','تعديل','pencil','outline',i)}</div>`).join('')}
 function localDate(t){return new Date(+t-new Date(+t).getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function seatInfo(t,from,to,staff=false,skip=''){
  const seats=Array(t.cap).fill(null)
@@ -292,59 +292,71 @@ function liveFleet(){
  clearTimeout(gpsTimer)
  const version=++gpsVersion
  if(!db.user&&!db.rider)return
- const fleetEl=document.querySelector('[data-fleet]')
- if(fleetEl&&window.L)basicMap(fleetEl)
- const targets=[]
- for(const map of maps){
-  const el=map.getContainer(),a=el.dataset
-  const ride=a.map?trip(a.map):a.request?db.requests.find(r=>r.id===a.request):null
-  if(el!==fleetEl&&!ride?.car)continue
-  if(!db.user&&!(a.request?[ride]:db.orders.filter(o=>o.trip===ride.id)).some(o=>!o.closed&&o.status==='مؤكد'))continue
-  const panel=document.createElement('div')
-  panel.className='gpsPanel'
-  el.after(panel)
-  targets.push({map,panel,ride,markers:new Map()})
+ refreshFleet=null
+ const settingsPanel=document.getElementById('deviceCheck')
+ if(settingsPanel){
+  const check=async()=>{
+   const result=settingsPanel.querySelector('p')
+   const button=settingsPanel.querySelector('button')
+   button.disabled=true
+   result.textContent='جاري اختبار الاتصال بالأجهزة…'
+   try{
+    const res=await fetch(baseHS+'api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'positions',force:true}),signal:AbortSignal.timeout(22000)})
+    const {positions}=await res.json()
+    if(!positions?.length)throw Error()
+    result.textContent=positions.map(r=>r.car+' · '+gpsLabel(r)).join(' | ')
+   }catch{result.textContent='تعذر اختبار الاتصال، حاول مرة أخرى'}
+   finally{button.disabled=false}
+  }
+  settingsPanel.querySelector('button').onclick=check
+  check()
  }
+ const targets=attachFleetMaps()
  if(!targets.length)return
- const labels={live:'مباشر',offline:'الجهاز غير متصل',expired:'انتهى الاشتراك',never:'لم يتصل بعد',missing:'لا توجد إحداثيات',stale:'آخر موقع معروف',error:'تعذر الاتصال بخدمة التتبع'}
- async function poll(){
+ let running=false
+ async function poll(force=false){
+  if(running||version!==gpsVersion)return
+  running=true
+  clearTimeout(gpsTimer)
   let rows
+  for(const {refresh} of targets)if(refresh){refresh.disabled=true;refresh.textContent='جاري التحديث…'}
   try{
-   const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'positions'}),signal:AbortSignal.timeout(17500)})
-   rows=(await res.json()).positions
+   const res=await fetch(baseHS+'api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'positions',force}),signal:AbortSignal.timeout(22000)})
+   const result=await res.json()
+   if(Array.isArray(result.positions))rows=result.positions
   }catch{}
   if(version!==gpsVersion)return
   for(const target of targets){
-   const {map,panel,markers,ride}=target
+   const {map,panel,markers,ride,all,refresh}=target
+   if(refresh){refresh.disabled=false;refresh.textContent='تحديث المواقع'}
    panel.replaceChildren()
-   const active=(rows||[]).filter(r=>!ride||r.car===ride.car&&(db.user||ride.state!=='انتهت'&&Date.now()>=ride.start&&Date.now()<ride.end))
+   const active=(rows||[]).filter(r=>all||r.car===ride.car&&(db.user||ride.state!=='انتهت'&&Date.now()>=ride.start&&Date.now()<ride.end))
    for(const [name,m] of markers)if(!active.some(r=>r.car===name&&r.point)){m.remove();markers.delete(name)}
-   if(!rows)panel.textContent='تعذر تحديث التتبع'
+   if(!rows)panel.textContent='تعذر تحديث التتبع، جاري إعادة المحاولة'
+   else if(admin()&&!db.itrackReady)panel.textContent='أضف حساب الموزع في إعدادات iTrack لتفعيل التتبع.'
+   else if(admin()&&!active.length)panel.textContent='أضف رقم IMEI للسيارة من صفحة السيارات.'
    for(const r of active){
     const btn=document.createElement('button')
     btn.type='button'
-    btn.textContent=r.car+' · '+labels[r.state]+(r.code?' ('+r.code+')':'')+(r.at?' · '+new Date(r.at).toLocaleString('ar-EG'):'')+(r.speed!=null?' · '+r.speed+' كم/س':'')
+    btn.textContent=r.car+' · '+gpsLabel(r)+(r.at?' · '+new Date(r.at).toLocaleString('ar-EG'):'')+(r.speed!=null?' · '+r.speed+' كم/س':'')
     panel.append(btn)
     btn.disabled=!r.point
     if(!r.point)continue
     let m=markers.get(r.car)
     if(!m){
-     m=L.marker(r.point,{icon:L.divIcon({className:'gpsBus',html:'🚐',iconSize:[36,36]})}).addTo(map).bindTooltip(r.car,{direction:'top'})
+     m=L.marker(r.point,{title:r.car,zIndexOffset:900,icon:L.divIcon({className:'gpsBus',html:'🚐',iconSize:[36,36]})}).addTo(map).bindTooltip(r.car,{direction:'top',offset:[0,-18],permanent:!!all&&active.length<=8})
      markers.set(r.car,m)
     }
     m.setLatLng(r.point)
     m.getElement().classList.toggle('old',r.state!=='live')
-    btn.onclick=()=>map.setView(r.point,16)
+    btn.onclick=()=>{map.manuallyMoved=true;map.setView(r.point,16,{animate:false});m.openTooltip()}
    }
-   if(markers.size&&!target.fitted){
-    const bounds=L.latLngBounds([...markers.values()].map(m=>m.getLatLng()))
-    if(ride)bounds.extend(map.getBounds())
-    map.fitBounds(bounds,{animate:false,padding:[25,25],maxZoom:15})
-    target.fitted=true
-   }
+   fitVehicles(target)
   }
+  running=false
   gpsTimer=setTimeout(poll,20000)
  }
+ refreshFleet=()=>poll(true)
  poll()
 }
 
@@ -447,7 +459,7 @@ function requestMap(el,r){
    if(!el.isConnected)return
    const line=L.polyline(roadFor(result),{color:'#0073bc',weight:5,interactive:false}).addTo(m)
    m.attributionControl.addAttribution('OSRM')
-   if(!moved&&!el.querySelector('.gpsBus'))m.fitBounds(line.getBounds().extend(m.getBounds()),{animate:false,maxZoom:16})
+   if(!moved&&!m.manuallyMoved&&!el.querySelector('.gpsBus'))m.fitBounds(line.getBounds().extend(m.getBounds()),{animate:false,maxZoom:16})
    status.textContent='مسار القيادة · '+(result.road.distance/1000).toFixed(1)+' كم'
   }catch{
    roadCache.delete(key)
@@ -477,4 +489,78 @@ async function installApp(){
  const apple=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
  pop('<div class="installBox"><img width="84" height="84" src="'+baseHS+'icon-192.png" alt="High Speed"><h2>تحميل تطبيق High Speed</h2><p>'+(apple?'افتح الموقع في Safari واضغط مشاركة، ثم إضافة إلى الشاشة الرئيسية، وبعدها إضافة.':!isSecureContext?'افتح الموقع عبر HTTPS عشان تقدر تثبّت التطبيق.':'من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو الاختيار مش ظاهر جرّب فتح الموقع في Chrome أو Edge.')+'</p></div>')
 }
+
+
+const adminViews=new Map()
+function enableOpsMap(map,el){
+ const id=page+'-'+(el.dataset.map||el.dataset.request||'fleet')
+ map.scrollWheelZoom.enable()
+ map.dragging.enable()
+ map.touchZoom.enable()
+ map.doubleClickZoom.enable()
+ const prev=adminViews.get(id)
+ if(prev)map.setView(prev.center,prev.zoom,{animate:false})
+ const remember=()=>{
+  if(!map.getContainer().isConnected)return
+  adminViews.set(id,{center:map.getCenter(),zoom:map.getZoom()})
+ }
+ map.on('dragstart zoomstart',()=>{if(!map.autoFit)map.manuallyMoved=true})
+ map.on('moveend',()=>{if(map.manuallyMoved)remember()})
+ map.manuallyMoved=!!prev
+ const resize=new ResizeObserver(()=>{if(el.isConnected)map.invalidateSize({animate:false,pan:true})})
+ resize.observe(el)
+ map.once('unload',()=>resize.disconnect())
+}
+function gpsLabel(r){
+ if(r.code&&admin()){
+  const messages={10007:'الحساب لا يملك صلاحية التتبع',10009:'طلبات كثيرة، انتظر التحديث التالي',10013:'الجهاز غير مصرح به لهذا الحساب',10014:'راجع ساعة الخادم',20001:'راجع حساب الموزع وكلمة المرور',20005:'رقم الجهاز غير موجود',20046:'انتهى اشتراك الجهاز'}
+  return (messages[r.code]||'خطأ من iTrack')+' ('+r.code+')'
+ }
+ return ({live:'مباشر',offline:'الجهاز غير متصل',expired:'انتهى الاشتراك',never:'لم يتصل الجهاز بعد',missing:'لا توجد إحداثيات صالحة',unlisted:'لم يرجع الجهاز ضمن أجهزة الحساب',stale:'آخر موقع معروف',error:'تعذر الاتصال بخدمة iTrack'})[r.state]||'غير متاح'
+}
+function initFleetMap(el){
+ const map=basicMap(el)
+ map.setView([27.5,30.5],5,{animate:false})
+}
+function attachFleetMaps(){
+ const fleetEl=document.querySelector('[data-fleet]')
+ if(fleetEl&&window.L)initFleetMap(fleetEl)
+ const targets=[]
+ for(const map of maps){
+  const el=map.getContainer(),a=el.dataset
+  const all=admin()&&(el===fleetEl||page==='dash')
+  const ride=a.map?trip(a.map):a.request?db.requests.find(r=>r.id===a.request):null
+  if(admin()&&(all||a.request))enableOpsMap(map,el)
+  if(!all&&!ride?.car)continue
+  if(!db.user&&!(a.request?[ride]:db.orders.filter(o=>o.trip===ride.id)).some(o=>!o.closed&&o.status==='مؤكد'))continue
+  const panel=document.createElement('div')
+  panel.className='gpsPanel'
+  el.after(panel)
+  if(all){
+   const controls=document.createElement('div')
+   controls.className='mapActions'
+   controls.innerHTML='<button type="button" class="outline">عرض الكل</button><button type="button" class="blue">تحديث المواقع</button>'
+   panel.before(controls)
+   const [fit,refresh]=controls.querySelectorAll('button')
+   const initial=map.getBounds()
+   const target={map,panel,ride,all,initial,markers:new Map(),refresh}
+   fit.onclick=()=>{map.manuallyMoved=false;adminViews.delete(page+'-'+(el.dataset.map||'fleet'));fitVehicles(target,true)}
+   refresh.onclick=()=>refreshFleet?.()
+   targets.push(target)
+  }else targets.push({map,panel,ride,markers:new Map()})
+  panel.textContent='جاري تحديث المواقع…'
+ }
+ return targets
+}
+function fitVehicles(target,reset=false){
+ const {map,markers,initial,ride}=target
+ if(!reset&&(target.fitted||map.manuallyMoved||!markers.size))return
+ const bounds=L.latLngBounds([...markers.values()].map(m=>m.getLatLng()))
+ if(ride||!markers.size)bounds.extend(initial||map.getBounds())
+ map.autoFit=true
+ if(bounds.isValid())map.fitBounds(bounds,{animate:false,padding:[35,35],maxZoom:15})
+ map.autoFit=false
+ target.fitted=markers.size>0
+}
+let refreshFleet
 

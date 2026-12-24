@@ -570,3 +570,13 @@ article.box .orange{min-width:110px}
  #routes{scroll-margin-top:111px}
 }
 @media(prefers-reduced-motion:reduce){.stage>header::before{transition:none}}
+
+.opsMap{min-width:0;margin:16px 0}
+.opsMap>.map,.ops [data-fleet]{height:clamp(340px,50vh,580px);margin:0;cursor:grab;touch-action:none}
+.opsMap>.map:active,.ops [data-fleet]:active{cursor:grabbing}
+.mapActions,.gpsPanel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:10px}
+.mapActions button,.gpsPanel button{margin:0;font:670 14px/1.6 var(--reading)}
+.gpsPanel button:disabled{color:#783612;background:#fff0dc;opacity:1;cursor:default}
+.gpsPanel button:disabled:hover{transform:none}
+.ops .leaflet-container .leaflet-marker-icon.gpsBus{z-index:1000;line-height:30px;display:grid;place-items:center}
+.opsMap .leaflet-control-zoom a,.ops [data-fleet] .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}

@@ -17,17 +17,19 @@ function allowed(d,s){
  return d.users.filter(v=>v.cap&&v.imei&&(s.user==='admin'||s.user===v.name||names.has(v.name)))
 }
 function position(r){
- const at=Number(r.gpstime)*1000,lat=Number(r.latitude),lon=Number(r.longitude)
- const status=Number(r.datastatus)
+ const raw=Number(r.gpstime),at=raw>1e12?raw:raw*1000
+ const lat=Number(r.latitude),lon=Number(r.longitude),status=Number(r.datastatus)
  if(status===1||status===3)return {state:status===1?'never':'expired'}
- if(!r.latitude||!r.longitude||!(Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat||lon)&&at>0&&at<=Date.now()+60000))return {state:'missing'}
- const live=status===2&&Date.now()-at<180000
- return {state:live?'live':status===4?'offline':'stale',at,point:[lat,lon],speed:live&&Number(r.speed)>=0?Math.round(r.speed):undefined}
+ if([r.latitude,r.longitude].some(x=>x==null||!String(x).trim())||!(Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat||lon)))return {state:'missing'}
+ const known=at>0&&at<=Date.now()+60000
+ const live=known&&status===2&&Date.now()-at<180000
+ return {state:live?'live':status===4?'offline':'stale',at:known?at:undefined,point:[lat,lon],speed:live&&Number(r.speed)>=0?Math.round(r.speed):undefined}
 }
+const inventory=d=>d.users.filter(v=>v.cap&&v.imei).map(v=>String(v.imei).trim()).sort()
 export function createTracker(request=fetch){
- const base=new URL(process.env.ITRACK_API_URL||'https://api.itrack.top')
+ const base=new URL(process.env.ITRACK_API_URL?.trim()||'https://www.itrack.top')
  if(base.protocol!=='https:')throw Error('ITRACK_API_URL requires HTTPS')
- let key,token,until=0,pending,cache=new Map(),refreshAt=0
+ let key,token,until=0,pending,cache=new Map(),refreshAt=0,devices=''
  async function get(path,params){
   const url=new URL('/api/'+path,base)
   url.search=new URLSearchParams(params)
@@ -54,31 +56,49 @@ export function createTracker(request=fetch){
    throw e
   }
  }
- async function update(d,k){
-  if(key!==k){key=k;token=null}
-  cache=new Map()
-  const ids=d.users.filter(v=>v.cap&&v.imei).map(v=>v.imei)
-  for(let i=0;i<ids.length;i+=100){
-   const group=ids.slice(i,i+100)
+ async function update(c,k,ids){
+  if(key!==k)token=null
+  const next=new Map()
+  let splits=8
+  async function load(group){
    try{
-    const rows=await batch(d.itrack,group)
+    const rows=await batch(c,group)
     if(!Array.isArray(rows))throw Error()
-    for(const r of rows)if(group.includes(String(r?.imei)))cache.set(String(r.imei),position(r))
+    for(const row of rows){
+     const id=String(row?.imei).trim()
+     if(group.includes(id))next.set(id,position(row))
+    }
    }catch(e){
-    for(const id of group)cache.set(id,{state:'error',code:e.code||0})
+    if(group.length>1&&[10013,20005,20046].includes(e.code)&&splits>0){
+     splits--
+     const mid=Math.ceil(group.length/2)
+     await load(group.slice(0,mid))
+     await load(group.slice(mid))
+     return
+    }
+    for(const id of group)next.set(id,{state:'error',code:e.code||0})
    }
   }
+  for(let i=0;i<ids.length;i+=100)await load(ids.slice(i,i+100))
+  key=k
+  devices=ids.join(',')
+  cache=next
   refreshAt=Date.now()+20000
  }
- return async(read,s)=>{
+ return async(read,s,force=false)=>{
   const d=read(),k=JSON.stringify(d.itrack)
   if(!d.itrack||!allowed(d,s).length)return {positions:[]}
-  if(!pending&&(key!==k||Date.now()>=refreshAt))pending=update(d,k).finally(()=>{pending=null})
+  const ids=inventory(d)
+  if(pending)await pending
+  if(JSON.stringify(read().itrack)!==k)return {positions:[]}
+  if(!pending&&(key!==k||devices!==ids.join(',')||Date.now()>=refreshAt||(force&&s.user==='admin'&&Date.now()>=refreshAt-15000))){
+   pending=update(d.itrack,k,ids).finally(()=>{pending=null})
+  }
   await pending
   const now=read()
   if(key!==k||JSON.stringify(now.itrack)!==k)return {positions:[]}
   return {positions:allowed(now,s).map(v=>{
-   const {code,...data}=cache.get(v.imei)||{state:'missing'}
+   const {code,...data}=cache.get(String(v.imei).trim())||{state:'unlisted'}
    return {car:v.name,...data,code:s.user==='admin'?code:undefined}
   })}
  }

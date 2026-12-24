@@ -225,7 +225,7 @@ const server=http.createServer(async(req,res)=>{
   }
   return send({url:saveVehiclePhoto(dir,Buffer.concat(chunks))})
  }
- if(p.action==='positions')return send(await positions(()=>db,s))
+ if(p.action==='positions')return send(await positions(()=>db,s,p.force===true))
  if(p.action==='privateRoad'){
   const request=db.requests.find(r=>r.id===p.order)
   check(request&&(s.user==='admin'||(s.rider?.id&&s.rider.id===request.owner)||(s.user&&s.user===request.car&&request.status==='مؤكد')))

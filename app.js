@@ -36,7 +36,7 @@ const mapEl=t=>`<div class="map" data-map="${t.id}"></div>`
 function drawMap(el,t,pick){
  const pairs=coords(t).map((p,i)=>[p,t.stops[i]]).filter(a=>a[0])
  if(!pairs.length&&!pick){el.textContent='لم يتم تحديد إحداثيات المحطات';return}
- const map=L.map(el,{scrollWheelZoom:false,attributionControl:false,zoomControl:true});maps.push(map)
+ const map=L.map(el,{scrollWheelZoom:!!db.user,zoomAnimation:false,attributionControl:false,zoomControl:true});maps.push(map)
  L.control.attribution({prefix:false}).addTo(map)
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',maxZoom:19}).addTo(map)
  const pts=pairs.map(a=>a[0])
@@ -91,7 +91,7 @@ function ops(){
  const {orders,trips,cars}=db,t=trip(chosen)||trips.find(t=>t.state!=='انتهت')||trips[0],today=trips.filter(x=>day(x.start)===day(Date.now()))
  const table=`<div class="box scroll"><h3>${I('tickets')} أحدث طلبات الحجز</h3><table><thead><tr>${['رقم الطلب','الراكب','المسار','السيارة','الموعد','الحالة','الإجراءات'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${orders.map(o=>{const x=trip(o.trip);return `<tr><td>HS-${o.id.slice(0,6)}<small>${o.seats?.map(num).join(' · ')||''}</small></td><td>${o.name}<small>${o.phone} · ${o.qty} مقعد</small></td><td>${o.stop} ← ${x.stops[o.to]||x.stops.at(-1)}</td><td>${x.car}</td><td>${date(x.start)} · ${time(x.start)}</td><td>${status(o)}</td><td>${orderButtons(o)}${pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):'—'}</td></tr>`}).join('')}</tbody></table>${orders.length?'':'لا توجد طلبات بعد'}</div>`
  const list=`<div class="box"><h3>${I('bus')} الرحلات المجدولة</h3>${trips.map(x=>`<div class="departure"><button data-a="focus" data-id="${x.id}" class="row ${t===x?'ice':''}"><span>${x.car} · ${path(x)}<small>${date(x.start)} | ${time(x.start)} · ${x.state} ${x.demo?'· تجريبي':''}</small></span><span>${x.cap-x.left} / ${x.cap}<progress value="${x.cap-x.left}" max="${x.cap}"></progress></span></button>${page==='trips'&&x.state==='مفتوحة'?B('seatMode',x.seatSelection===false?'اختيار المقاعد معطّل · تفعيل':'اختيار المقاعد مفعّل · تعطيل',x.seatSelection===false?'toggle-left':'toggle-right',x.seatSelection===false?'outline':'blue',x.id):''}${page==='trips'&&!orders.some(o=>o.trip===x.id)?B('remove','حذف','trash','red',x.id):''}</div>`).join('')}</div>`
- let content=page==='dash'?`<div class="stats">${[['رحلات اليوم',today.length,'bus'],['طلبات جديدة',orders.filter(pending).length,'ticket'],['المقاعد المحجوزة',orders.reduce((n,o)=>n+(o.status==='مؤكد'?o.qty:0),0),'armchair']].map(([s,n,i])=>`<div class="box row"><div>${s}<strong>${n}</strong></div>${I(i)}</div>`).join('')}</div><div class="split">${list}${t?mapEl(t):empty}</div>${table}`:page==='orders'?table:page==='trips'?list:page==='cars'?B('car','إضافة سيارة','plus','blue')+cars.map(c=>`<div class="box row"><b>${c.name}</b>${c.cap} مقعد<div class="van"></div></div>`).join(''):page==='add'?editor():B('password','تغيير كلمة المرور','lock')
+ let content=page==='dash'?`<div class="stats">${[['رحلات اليوم',today.length,'bus'],['طلبات جديدة',orders.filter(pending).length,'ticket'],['المقاعد المحجوزة',orders.reduce((n,o)=>n+(o.status==='مؤكد'?o.qty:0),0),'armchair']].map(([s,n,i])=>`<div class="box row"><div>${s}<strong>${n}</strong></div>${I(i)}</div>`).join('')}</div><div class="split">${list}<div class="opsMap">${t&&coords(t).some(Boolean)?mapEl(t):'<div class="map" data-fleet></div>'}</div></div>${table}`:page==='orders'?table:page==='trips'?list:page==='cars'?B('car','إضافة سيارة','plus','blue')+cars.map(c=>`<div class="box row"><b>${c.name}</b>${c.cap} مقعد<div class="van"></div></div>`).join(''):page==='add'?editor():B('password','تغيير كلمة المرور','lock')
  if(page==='seating')content=manifest()
  if(page==='quotes')content=privateList()
  if(page==='settings')content=settings()
@@ -159,7 +159,7 @@ async function run(action='view',payload={}){
  const changed=d.user!==db?.user||d.rider?.id!==db?.rider?.id
  db=d
  for(let t of db.trips)t.points?.forEach((p,i)=>points[t.stops[i]]??=p)
- if(changed||action==='logout'){page=d.user?admin()?'dash':'drive':'home';chosen='';filter={}}
+ if(changed||action==='logout'){adminViews.clear();page=d.user?admin()?'dash':'drive':'home';chosen='';filter={}}
  if(['book','editBooking','private'].includes(action))page=admin()?(action==='private'?'quotes':'orders'):'mine'
  if(staffEntry&&!d.user)page='login'
  if(action==='view'&&!refresh&&location.search.includes('auth=')){page='mine';history.replaceState(null,'','/');if(!d.rider)msg('تعذر تسجيل الدخول راجع إعدادات جوجل')}
@@ -209,7 +209,7 @@ document.onclick=e=>{
  if(a==='menu')return pop(B('password','تغيير كلمة المرور','lock')+B('logout','خروج','log-out'))
  if(a==='alerts'){let o=db.orders.find(pending);return o?go('drive',o.trip):msg('لا توجد طلبات جديدة')}
  if(a==='password')return pop(`<form id="${a}">${a==='car'?inp('name','اسم السيارة')+inp('cap','عدد المقاعد','number','min=1 max=100'):''}${pass}<small>١٢ حرفًا على الأقل</small>${submit('حفظ')}</form>`)
- if(a==='focus'){chosen=id;return page==='dash'?render(false):go('dash',id)}
+ if(a==='focus'){adminViews.delete('dash-'+id);chosen=id;return page==='dash'?render(false):go('dash',id)}
  if(a==='add'){
  if(!db.cars.some(v=>v.kind==='fixed')){go('cars');return msg('أضف سيارة خط ثابت بسعة أربعة عشر مقعدا')}
  edit=JSON.parse(localStorage.getItem('draft'))||{date:day(Date.now()+86400000),price:180,car:db.cars[0].name,rows:[{n:'رمسيس',at:'07:00'},{n:'سموحة',at:'10:00'}]}
