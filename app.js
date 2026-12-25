@@ -277,6 +277,25 @@ async function run(action='view',payload={}){
  }catch(e){console.error(e);msg('تعذر تحميل البيانات')}finally{busy=false;if(publish){publish.disabled=false;publish.textContent='نشر الرحلة'}}
 }
 
+function watchGuide(){
+ const modal=document.createElement('dialog')
+ modal.className='bookingGuide'
+ modal.setAttribute('aria-labelledby','guideTitle')
+ modal.innerHTML='<div class="guideTitle"><strong id="guideTitle">'+(lang?'How to book?':'إزاي تحجز؟')+'</strong><button type="button" autofocus aria-label="'+(lang?'Close':'إغلاق')+'">'+I('x')+'</button></div><video controls playsinline src="'+baseHS+'booking-guide.mp4"></video>'
+ document.body.append(modal)
+ const video=modal.querySelector('video')
+ modal.querySelector('button').onclick=()=>modal.close()
+ modal.onclick=e=>{if(e.target===modal)modal.close()}
+ modal.onclose=()=>{
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+  modal.remove()
+ }
+ icons()
+ modal.showModal()
+ video.play().catch(()=>{}) // Native controls remain available if autoplay is blocked.
+}
 document.onclick=e=>{
  const b=e.target.closest('[data-a]');if(!b)return
  const {a,id}=b.dataset,i=+id
@@ -290,6 +309,7 @@ document.onclick=e=>{
   return
  }
  if(a==='seatMode')return run('seatMode',{trip:id,enabled:trip(id).seatSelection===false})
+ if(a==='watchGuide')return watchGuide()
  if(a==='googleLogin'){
   sessionStorage.removeItem(intentKey)
   sessionStorage.removeItem('hs-notice')

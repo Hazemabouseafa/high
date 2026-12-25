@@ -140,6 +140,26 @@ const server=http.createServer(async(req,res)=>{
  res.writeHead(200,{'Content-Type':'text/event-stream'})
  res.write(': connected\n\n');clients.add(res);res.on('close',()=>clients.delete(res));return
  }
+ if(req.url==='/booking-guide.mp4'&&['GET','HEAD'].includes(req.method)){
+  const file='booking-guide.mp4',size=fs.statSync(file).size
+  const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'')
+  let start=0,end=size-1
+  res.setHeader('Accept-Ranges','bytes')
+  res.setHeader('Content-Type','video/mp4')
+  if(range){
+   start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]))
+   if(range[1]&&range[2])end=Math.min(end,Number(range[2]))
+   if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+   res.statusCode=206
+   res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size)
+  }
+  res.setHeader('Content-Length',end-start+1)
+  if(req.method==='HEAD')return res.end()
+  const stream=fs.createReadStream(file,{start,end})
+  stream.on('error',()=>res.destroy())
+  res.on('close',()=>stream.destroy())
+  return stream.pipe(res)
+ }
  if(Object.hasOwn(assets,req.url)){
  const path=assets[req.url]
  res.setHeader('Content-Type',({'/features.css':'text/css','/services':'image/png','/alex':'font/woff2','/leaflet.css':'text/css','/scene':'image/png','/driver':'image/png','/fleet':'image/png','/numbers':'font/woff2','/font':'font/woff2','/logo':'image/jpeg','/style':'text/css'})[req.url]||'application/javascript')

@@ -7,7 +7,7 @@ const rideText=[
 ]
 function headline(){
  const [,first,second,sub]=rideText[serviceIndex].slice(lang?4:0)
- return '<h1>'+first+'<br><em>'+second+'</em><i>.</i></h1><p>'+sub+'</p>'
+ return '<h1>'+first+'<br><em>'+second+'</em><i>.</i></h1><p>'+sub+'</p>'+B('watchGuide',lang?'How to book?':'إزاي تحجز؟','circle-play','watchGuide')
 }
 function categoryTabs(){
  return rides.map((ride,i)=>'<button type="button" data-a="category" data-id="'+i+'" aria-pressed="'+(serviceIndex===i)+'">'+I(['bus-front','bus','car-front'][i])+rideText[i][lang?4:0]+'</button>').join('')

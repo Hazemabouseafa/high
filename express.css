@@ -590,3 +590,14 @@ article.box .orange{min-width:110px}
 .placeChoices [role=option]:hover,.placeChoices [aria-selected=true]{background:#d2f5ef}
 .ops .placeChoices small{font-size:12px;color:#436472;padding:4px}
 @media(max-width:650px){.ops .approvalNotice button{width:100%}.ops .approvalNotice{gap:7px;font-size:15px}}
+
+.stage .copy .watchGuide{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#062b39e8;color:#fff;border:1px solid #ffffff80;box-shadow:0 4px 14px #00151f33;border-radius:50px;padding:9px 18px;margin-top:18px;font-size:16px;font-weight:750;line-height:1.4;min-height:44px;cursor:pointer}
+.stage .copy .watchGuide svg{color:#ff965f;width:23px;height:23px}
+.stage .copy .watchGuide:hover,.stage .copy .watchGuide:focus-visible{background:#113f51;border-color:#ff965f}
+body:has(.bookingGuide[open]){overflow:hidden}
+dialog.bookingGuide{position:fixed;inset:0;margin:auto;width:min(960px,94vw);max-width:94vw;max-height:96dvh;padding:0;border:0;border-radius:18px;overflow:hidden;background:#062933;color:white}
+dialog.bookingGuide::backdrop{background:#00141edb;backdrop-filter:blur(5px)}
+.bookingGuide .guideTitle{display:flex;align-items:center;justify-content:space-between;padding:6px 16px;font-size:18px}
+.bookingGuide .guideTitle button{position:static;display:grid;place-items:center;background:#ffffff18;border:0;border-radius:50%;color:white;padding:0;width:42px;height:42px}
+.bookingGuide video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(96dvh - 56px);background:black;object-fit:contain}
+@media(max-width:760px),(max-height:670px){.stage .copy .watchGuide{margin-top:9px;padding:6px 14px;font-size:14px;min-height:38px}}
