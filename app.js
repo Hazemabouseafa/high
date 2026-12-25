@@ -87,9 +87,95 @@ const pass=inp('pass','كلمة المرور','password','minlength="12"')
 
 function status(o){return `<span class="pill ${pending(o)?'wait':o.status==='مرفوض'?'bad':''}">${o.closed?'تم الإغلاق':o.boarded?'تم الصعود':o.status}</span>`}
 const titles={seating:'توزيع المقاعد',quotes:'الرحلات الخاصة',dash:'نظرة عامة',trips:'الرحلات',orders:'طلبات الحجز',cars:'السيارات',settings:'الإعدادات',add:'إضافة رحلة'}
+// Keep the approval queue visible without replacing an open trip form.
+function approvalNotice(data){
+ const count=data.orders.filter(pending).length
+ const quotes=(data.requests||[]).filter(r=>r.status==='بانتظار عرض السعر').length
+ return count||quotes?'<div class="approvalNotice">'+I('bell-ring')+'<strong>طلبات قيد المراجعة</strong>'+
+ (count?B('orders','حجوزات بانتظار موافقتك ('+count+')','tickets'):'')+
+ (quotes?B('quotes','رحلات خاصة بانتظار التسعير ('+quotes+')','banknote'):'')+'</div>':''
+}
+
+const foldPlace=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u0640\u064b-\u065f\u0670]/g,'').replace(/[ىئ]/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\d]+/gu,' ').trim().replace(/(^| )ال(?=..)/g,'$1')
+let placeIndex,placeLoad
+function placeEntry(name,area,p,alias=''){
+ const key=foldPlace(name)
+ return {name,area,p,key,terms:foldPlace(name+' '+area+' '+alias)}
+}
+function loadPlaces(){
+ if(!placeLoad)placeLoad=fetch(baseHS+'places.json').then(r=>r.json()).then(({gov,places})=>{
+  placeIndex=places.map(([name,g,a,b,alias])=>placeEntry(name,gov[g],[a,b],alias))
+ }).catch(()=>{placeLoad=null})
+ return placeLoad
+}
+function nearbySpelling(a,b){
+ if(a.length<4||Math.abs(a.length-b.length)>1)return false
+ let i=0
+ while(i<a.length&&a[i]===b[i])i++
+ if(a.length===b.length)return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
+ return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1)
+}
+function stationMatches(value){
+ const q=foldPlace(value),words=q.split(' '),matches=[]
+ const known=Object.entries(points).filter(([,p])=>p).map(([n,p])=>placeEntry(n,'محطة معروفة',p))
+ for(const item of known.concat(placeIndex||[])){
+  const {key,terms}=item
+  const score=key===q?0:key.startsWith(q)?1:key.includes(q)?2:words.every(w=>terms.includes(w))?3:4
+  if(score===4&&(words.length>6||!words.every(w=>terms.includes(w)||key.split(' ').some(k=>nearbySpelling(w,k)))))continue
+  matches.push({item,score})
+ }
+ const seen=new Set()
+ return matches.sort((a,b)=>a.score-b.score).map(m=>m.item).filter(m=>{
+  const id=m.key+'|'+m.area
+  if(seen.has(id))return false
+  seen.add(id);return true
+ }).slice(0,20)
+}
+function setupStations(){
+ const form=$('#trip')
+ if(!form)return
+ const loading=loadPlaces()
+ form.querySelectorAll('.station [name=n]').forEach((input,i)=>{
+  const row=input.closest('.station'),box=document.createElement('div')
+  box.className='placeChoices';box.hidden=true;row.after(box)
+  let active=-1,items=[]
+  function close(){box.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}
+  function pick(j){
+   const {name,p}=items[j]
+   input.value=name;sync();edit.rows[i].p=p
+   row.querySelector('[data-a=pin]').classList.add('blue')
+   close()
+  }
+  function show(){
+   if(document.activeElement!==input)return
+   items=stationMatches(input.value);active=-1
+   input.removeAttribute('aria-activedescendant')
+   box.innerHTML='<div role="listbox" id="choices-'+i+'">'+items.map(({name,area},j)=>'<div role="option" id="place-'+i+'-'+j+'" data-choice="'+j+'">'+safe(name)+'<small>'+safe(area)+'</small></div>').join('')+'</div><small>'+(items.length?'راجع الدبوس لتحديد نقطة الركوب بدقة':placeIndex?'جرّب اسم أقصر أو حدّد المكان بالدبوس':'البحث المحلي محدود حاليًا، استخدم الدبوس')+' · GeoNames CC BY 4.0</small>'
+   box.hidden=false;input.setAttribute('aria-expanded','true')
+  }
+  loading.then(show)
+  input.onfocus=show;input.onblur=close
+  input.oninput=()=>{row.querySelector('[data-a=pin]').classList.toggle('blue',!!points[input.value.trim()]);show()}
+  box.onmousedown=e=>e.preventDefault()
+  box.onclick=e=>{const option=e.target.closest('[data-choice]');if(option)pick(+option.dataset.choice)}
+  input.onkeydown=e=>{
+   if(e.key==='Escape')return close()
+   if(e.key==='Enter'&&!box.hidden){e.preventDefault();if(active>=0)pick(active);else close();return}
+   if(!['ArrowDown','ArrowUp'].includes(e.key))return
+   e.preventDefault();if(box.hidden)show()
+   if(!items.length)return
+   active=e.key==='ArrowDown'?(active+1)%items.length:active<=0?items.length-1:active-1
+   box.querySelectorAll('[role=option]').forEach((el,j)=>el.setAttribute('aria-selected',j===active))
+   const el=box.querySelector('[aria-selected=true]')
+   input.setAttribute('aria-activedescendant',el.id);el.scrollIntoView({block:'nearest'})
+  }
+ })
+}
+
+
 function ops(){
  const {orders,trips,cars}=db,t=trip(chosen)||trips.find(t=>t.state!=='انتهت')||trips[0],today=trips.filter(x=>day(x.start)===day(Date.now()))
- const table=`<div class="box scroll"><h3>${I('tickets')} أحدث طلبات الحجز</h3><table><thead><tr>${['رقم الطلب','الراكب','المسار','السيارة','الموعد','الحالة','الإجراءات'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${orders.map(o=>{const x=trip(o.trip);return `<tr><td>HS-${o.id.slice(0,6)}<small>${o.seats?.map(num).join(' · ')||''}</small></td><td>${o.name}<small>${o.phone} · ${o.qty} مقعد</small></td><td>${o.stop} ← ${x.stops[o.to]||x.stops.at(-1)}</td><td>${x.car}</td><td>${date(x.start)} · ${time(x.start)}</td><td>${status(o)}</td><td>${orderButtons(o)}${pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):'—'}</td></tr>`}).join('')}</tbody></table>${orders.length?'':'لا توجد طلبات بعد'}</div>`
+ const table=`<div class="box scroll"><h3>${I('tickets')} أحدث طلبات الحجز</h3><table><thead><tr>${['رقم الطلب','الراكب','المسار','السيارة','الموعد','الحالة','الإجراءات'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${[...orders].sort((a,b)=>Number(pending(b))-Number(pending(a))).map(o=>{const x=trip(o.trip);return `<tr><td>HS-${o.id.slice(0,6)}<small>${o.seats?.map(num).join(' · ')||''}</small></td><td>${o.name}<small>${o.phone} · ${o.qty} مقعد</small></td><td>${o.stop} ← ${x.stops[o.to]||x.stops.at(-1)}</td><td>${x.car}</td><td>${date(x.start)} · ${time(x.start)}</td><td>${status(o)}</td><td>${orderButtons(o)}${pending(o)?B('accept','قبول','check','green',o.id)+B('reject','رفض','x','red',o.id):'—'}</td></tr>`}).join('')}</tbody></table>${orders.length?'':'لا توجد طلبات بعد'}</div>`
  const list=`<div class="box"><h3>${I('bus')} الرحلات المجدولة</h3>${trips.map(x=>`<div class="departure"><button data-a="focus" data-id="${x.id}" class="row ${t===x?'ice':''}"><span>${x.car} · ${path(x)}<small>${date(x.start)} | ${time(x.start)} · ${x.state} ${x.demo?'· تجريبي':''}</small></span><span>${x.cap-x.left} / ${x.cap}<progress value="${x.cap-x.left}" max="${x.cap}"></progress></span></button>${page==='trips'&&x.state==='مفتوحة'?B('seatMode',x.seatSelection===false?'اختيار المقاعد معطّل · تفعيل':'اختيار المقاعد مفعّل · تعطيل',x.seatSelection===false?'toggle-left':'toggle-right',x.seatSelection===false?'outline':'blue',x.id):''}${page==='trips'&&!orders.some(o=>o.trip===x.id)?B('remove','حذف','trash','red',x.id):''}</div>`).join('')}</div>`
  let content=page==='dash'?`<div class="stats">${[['رحلات اليوم',today.length,'bus'],['طلبات جديدة',orders.filter(pending).length,'ticket'],['المقاعد المحجوزة',orders.reduce((n,o)=>n+(o.status==='مؤكد'?o.qty:0),0),'armchair']].map(([s,n,i])=>`<div class="box row"><div>${s}<strong>${n}</strong></div>${I(i)}</div>`).join('')}</div><div class="split">${list}<div class="opsMap">${t&&coords(t).some(Boolean)?mapEl(t):'<div class="map" data-fleet></div>'}</div></div>${table}`:page==='orders'?table:page==='trips'?list:page==='cars'?B('car','إضافة سيارة','plus','blue')+cars.map(c=>`<div class="box row"><b>${c.name}</b>${c.cap} مقعد<div class="van"></div></div>`).join(''):page==='add'?editor():B('password','تغيير كلمة المرور','lock')
  if(page==='seating')content=manifest()
@@ -97,12 +183,12 @@ function ops(){
  if(page==='settings')content=settings()
  if(page==='cars')content=fleet()
  if(page==='dash'&&t)content=content.replace('<div class="split">','<div class="dispatch">'+B('seating','مقاعد '+t.car,'armchair','outline',t.id)+'</div><div class="split">')
- return `<div class="ops"><aside>${brand}${['dash','trips','orders','seating','quotes','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','armchair','banknote','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><div class="dashTitle"><small>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}</small><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2></div>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell','inboxBtn')}<span>مدير التشغيل</span></div>${content}</section></div>`
+ return `<div class="ops"><aside>${brand}${['dash','trips','orders','seating','quotes','cars','settings'].map((s,i)=>B(s,titles[s],['layout-dashboard','bus','tickets','armchair','banknote','car','settings'][i],page===s?'blue':'')).join('')}${B('logout','خروج','log-out')}</aside><section><div class="row bar"><div class="dashTitle"><small>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}</small><h2>${page==='dash'?'لوحة التشغيل':titles[page]}</h2></div>${page==='add'?'':B('add','إضافة رحلة','plus','orange')}${B('orders',orders.filter(pending).length,'bell','inboxBtn')}<span>مدير التشغيل</span></div><div id="reviewQueue" role="status" aria-live="polite">${approvalNotice(db)}</div>${content}</section></div>`
 }
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 function editor(){
  const e=edit, fixed=db.cars.filter(v=>v.kind==='fixed'),c=fixed.find(v=>v.name===e.car)||fixed[0]
- return `<form id="trip" class="split"><div class="box"><h3>① المسار</h3><input readonly value="${safe(e.rows[0].n)} ← ${safe(e.rows.at(-1).n)}"><h3>② ترتيب المحطات</h3><datalist id="stations">${options(Object.keys(points))}</datalist>${e.rows.map((r,i)=>`<div class="station" data-num="${i}"><input required list="stations" name="n" placeholder="اسم المحطة" value="${safe(r.n)}"><input type="time" required name="at" value="${safe(r.at)}">${B('pin','','map-pin',r.p||points[r.n]?'blue':'',i)}${i?B('up','','arrow-up','',i):''}${e.rows.length>2?B('deleteStop','','x','',i):''}</div>`).join('')}${B('insert','إضافة محطة','plus','outline')}<div class="row">${inp('date','③ تاريخ الرحلة','date','value="'+e.date+'"')}${inp('price','④ سعر المقعد','number','min="1" value="'+e.price+'"')}</div>${sel('car','⑤ اختيار السيارة',fixed.map(v=>v.name),c.name)}</div>
+ return `<form id="trip" class="split"><div class="box"><h3>① المسار</h3><input readonly value="${safe(e.rows[0].n)} ← ${safe(e.rows.at(-1).n)}"><h3>② ترتيب المحطات</h3>${e.rows.map((r,i)=>`<div class="station" data-num="${i}"><input required autocomplete="off" role="combobox" aria-label="اسم المحطة" aria-expanded="false" aria-autocomplete="list" aria-controls="choices-${i}" name="n" placeholder="اسم المحطة" value="${safe(r.n)}"><input type="time" required name="at" value="${safe(r.at)}">${B('pin','','map-pin',r.p||points[r.n]?'blue':'',i)}${i?B('up','','arrow-up','',i):''}${e.rows.length>2?B('deleteStop','','x','',i):''}</div>`).join('')}${B('insert','إضافة محطة','plus','outline')}<div class="row">${inp('date','③ تاريخ الرحلة','date','value="'+e.date+'"')}${inp('price','④ سعر المقعد','number','min="1" value="'+e.price+'"')}</div>${sel('car','⑤ اختيار السيارة',fixed.map(v=>v.name),c.name)}</div>
  <div class="box preview"><h2>معاينة الرحلة</h2><div class="van"></div><h2>${c.name}</h2>${c.cap} مقعد<div class="box" id="preview"></div><label><input type="checkbox" name="seatSelection" ${e.seatSelection===false?'':'checked'}> السماح للراكب باختيار المقعد</label><h3>استقبال الطلبات</h3><p>✓ لوحة المدير</p><p>✓ لوحة سيارة ${c.name}</p>${submit('نشر الرحلة','send')}${B('draft','حفظ كمسودة','save','outline')}</div></form>`
 }
 function driver(){
@@ -125,7 +211,7 @@ function render(reset=true){
  root.innerHTML=!staffEntry&&db.rider&&!db.rider.phone?phoneHS():page==='book'&&seatForm?'<header>'+B(admin()?'orders':'home','رجوع','arrow-right')+brand+'</header><section class="narrow">'+booking(trip(chosen))+'</section>':db.user?admin()?ops():driver():page==='home'?home():client()
  applyExperience();icons()
  document.querySelectorAll('[data-map]').forEach(el=>drawMap(el,trip(el.dataset.map)))
- afterFeatures();liveFleet();toolsHS();installVisible();if(page==='add')sync()
+ afterFeatures();liveFleet();toolsHS();installVisible();if(page==='add'){sync();setupStations()}
  anim=gsap.context(()=>{
  if(reduced)return
  if($('.stage')){
@@ -147,7 +233,8 @@ function sync(){
 }
 async function run(action='view',payload={}){
  const refresh=action==='view'&&db
- if(busy||refresh&&(dialog.open||['book','login','add','private','settings'].includes(page)||document.activeElement.closest('form'))){if(refresh)queued=true;return}
+ const preserve=()=>dialog.open||['book','login','add','private','settings'].includes(page)||document.activeElement.closest('form')
+ if(busy||refresh&&preserve()&&!admin()){if(refresh)queued=true;return}
  busy=true;queued=false
  const publish=action==='trip'&&$('#trip .orange')
  if(publish){publish.disabled=true;publish.textContent='جاري حساب مسار القيادة…'}
@@ -155,7 +242,18 @@ async function run(action='view',payload={}){
  if(action==='logout'&&workerHS){try{const sub=await (await workerHS)?.pushManager.getSubscription();if(sub){payload.subscription={endpoint:sub.endpoint};await sub.unsubscribe()}}catch{}}
  const d=await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action})})).json()
  if(d.error){if(dialog.open)alert(d.error);else msg(d.error);return}
- if(refresh&&JSON.stringify(d)===JSON.stringify(db))return
+ if(refresh&&admin()&&d.user===db.user&&preserve()){
+  const queue=$('#reviewQueue')
+  const notice=approvalNotice(d)
+  if(queue&&queue.dataset.counts!==notice){
+   queue.dataset.counts=notice;queue.innerHTML=notice;icons()
+  }
+  db.orders=d.orders;db.requests=d.requests;db.trips=d.trips;queued=true
+  const bell=$('.inboxBtn')
+  if(bell?.lastChild?.nodeType===3)bell.lastChild.textContent=d.orders.filter(pending).length
+  return
+ }
+ if(refresh&&JSON.stringify(d)===JSON.stringify(db)&&!$('#reviewQueue[data-counts]'))return
  const changed=d.user!==db?.user||d.rider?.id!==db?.rider?.id
  db=d
  for(let t of db.trips)t.points?.forEach((p,i)=>points[t.stops[i]]??=p)
@@ -182,6 +280,7 @@ async function run(action='view',payload={}){
 document.onclick=e=>{
  const b=e.target.closest('[data-a]');if(!b)return
  const {a,id}=b.dataset,i=+id
+ if(page==='add'&&b.closest('#reviewQueue')){sync();localStorage.setItem('draft',JSON.stringify(edit))}
  if(a==='home'&&staffEntry)return location.assign('/')
  if(['category','backShot','nextShot'].includes(a))return switchCategory(a,id)
  if(a==='installApp')return installApp()

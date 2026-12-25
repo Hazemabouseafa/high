@@ -40,7 +40,20 @@ try{
  const login=await staff.request.post(base+'/api',{headers:{Origin:base,'Content-Type':'application/json'},data:{action:'login',name:'admin',pass:fresh}})
  assert.equal((await login.json()).user,'admin')
  console.log('Password form and re-login OK')
- await staff.close()
+
+ await staff.click('[data-a=add]')
+ const input=staff.locator('.station [name=n]').first()
+ await input.fill('سموحه')
+ await staff.waitForFunction(()=>typeof placeIndex!=='undefined'&&placeIndex?.length>9000)
+ await staff.waitForFunction(()=>document.querySelector('.placeChoices').textContent.includes('نادي سموحة'))
+ await input.fill('مدينه نص')
+ await input.press('ArrowDown');await input.press('Enter')
+ assert.equal(await input.inputValue(),'مدينة نصر')
+ assert.ok(await staff.evaluate(()=>edit.rows[0].p[0]>30))
+ await input.fill('سموحح')
+ await staff.locator('.placeChoices:visible [data-choice]').filter({hasText:'سموحة'}).first().click()
+ assert.equal(await input.inputValue(),'سموحة')
+
  console.log('Staff login OK')
  await click('services');await click('service');await click('book');await p.click('.google')
  await p.fill('#profile input','01000000000');await p.click('#profile button.orange')
@@ -59,7 +72,16 @@ try{
  const extra=await rider('book',{name:'هنا سمير',phone:'01000000000',names:['هنا سمير'],trip:'trip1',from:0,to:2,seats:[9]})
  await rider('cancelOrder',{order:extra.orders[0].id})
  assert.equal((await rider('view')).orders[0].status,'ملغي')
+
+ await staff.waitForSelector('#reviewQueue [data-a=orders]',{timeout:17500})
+ assert.equal(await input.inputValue(),'سموحة')
+ await staff.click('#reviewQueue [data-a=orders]')
+ await staff.waitForSelector('[data-a=accept]')
+ assert.equal(await staff.evaluate(()=>JSON.parse(localStorage.draft).rows[0].n),'سموحة')
  await admin('accept',{order})
+ await staff.waitForSelector('#reviewQueue [data-a=orders]',{state:'hidden',timeout:17500})
+ console.log('review queue passed')
+
  const view=await rider('view')
  assert.equal(view.orders.find(o=>o.id===order).status,'مؤكد')
  assert.ok(view.alerts[0].body.includes('تأكيد'))
@@ -101,6 +123,7 @@ await p.context().grantPermissions(['notifications'],{origin:base})
  for(const [kind,name] of [['sedan','ملاكي'],['bus','باص']]){
  const job={kind,name:'هنا سمير',phone:'01000000000',qty:2,start,startPin:[30,31],endPin:[31,32]}
  const order=(await rider('private',job)).requests[0].id
+ await staff.waitForSelector('#reviewQueue [data-a=quotes]',{timeout:17500})
  await admin('quote',{order,car:name,price:500,end:start+3600000})
  await rider('takeQuote',{order})
  await driver('login',{name,pass})

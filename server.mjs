@@ -119,7 +119,7 @@ import {createTracker} from './itrack.mjs'
 const positions=createTracker()
 const clients=new Set()
 const deliver=notifier(()=>db,d=>{save(d);db=d},positions,()=>{for(const c of clients)c.write("data: update\n\n")})
-const assets={'/scene':'scene.png','/fleet':'fleet.png','/driver':'driver.png','/leaflet.css':'node_modules/leaflet/dist/leaflet.css','/leaflet.js':'node_modules/leaflet/dist/leaflet.js','/icons':'node_modules/lucide/dist/umd/lucide.min.js','/app.js':'app.js','/alex':'node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2','/logo':'logo.jpg','/gsap':'node_modules/gsap/dist/gsap.min.js','/scroll':'node_modules/gsap/dist/ScrollTrigger.min.js','/numbers':'node_modules/@fontsource-variable/cairo/files/cairo-latin-wght-normal.woff2','/font':'node_modules/@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2','/style':'style.css'}
+const assets={'/places.json':'places.json','/scene':'scene.png','/fleet':'fleet.png','/driver':'driver.png','/leaflet.css':'node_modules/leaflet/dist/leaflet.css','/leaflet.js':'node_modules/leaflet/dist/leaflet.js','/icons':'node_modules/lucide/dist/umd/lucide.min.js','/app.js':'app.js','/alex':'node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2','/logo':'logo.jpg','/gsap':'node_modules/gsap/dist/gsap.min.js','/scroll':'node_modules/gsap/dist/ScrollTrigger.min.js','/numbers':'node_modules/@fontsource-variable/cairo/files/cairo-latin-wght-normal.woff2','/font':'node_modules/@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2','/style':'style.css'}
 Object.assign(assets,{'/features.js':'features.js','/features.css':'features.css','/services':'services.png','/coast':'coast.png','/cinema.js':'cinema.js','/three.core.js':'node_modules/three/build/three.core.js'})
 Object.assign(assets,{"/icon-192.png":"icon-192.png","/icon-512.png":"icon-512.png","/sw.js":"sw.js","/manifest.webmanifest":"manifest.webmanifest"})
 Object.assign(assets,{"/express.webp":"express.webp","/sedan.webp":"sedan.webp","/bus.webp":"bus.webp","/experience.js":"experience.js","/express.css":"express.css"})
@@ -143,7 +143,8 @@ const server=http.createServer(async(req,res)=>{
  if(Object.hasOwn(assets,req.url)){
  const path=assets[req.url]
  res.setHeader('Content-Type',({'/features.css':'text/css','/services':'image/png','/alex':'font/woff2','/leaflet.css':'text/css','/scene':'image/png','/driver':'image/png','/fleet':'image/png','/numbers':'font/woff2','/font':'font/woff2','/logo':'image/jpeg','/style':'text/css'})[req.url]||'application/javascript')
- if(req.url.endsWith('.webp'))res.setHeader('Content-Type','image/webp')
+ if(req.url==='/places.json')res.setHeader('Content-Type','application/json; charset=utf-8')
+  if(req.url.endsWith('.webp'))res.setHeader('Content-Type','image/webp')
  if(req.url==='/express.css')res.setHeader('Content-Type','text/css')
  if(req.url==='/manifest.webmanifest')res.setHeader('Content-Type','application/manifest+json')
  if(req.url.startsWith('/icon-')||req.url==='/coast')res.setHeader('Content-Type','image/png')

@@ -580,3 +580,13 @@ article.box .orange{min-width:110px}
 .gpsPanel button:disabled:hover{transform:none}
 .ops .leaflet-container .leaflet-marker-icon.gpsBus{z-index:1000;line-height:30px;display:grid;place-items:center}
 .opsMap .leaflet-control-zoom a,.ops [data-fleet] .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
+
+.ops .approvalNotice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff1cf;border:1px solid #ecb44a;border-inline-start:6px solid #cf6300;padding:13px 18px;margin:0 0 20px;border-radius:14px;color:#673000;font-size:17px}
+.ops .approvalNotice button{background:#803900;color:white;padding:9px 16px;border-radius:10px;height:auto;white-space:normal}
+.ops .approvalNotice button:hover{background:#572600}
+.placeChoices{background:white;border:1px solid #b4d0d4;border-radius:12px;padding:6px;margin:4px 0 15px;color:#073142}
+.placeChoices [role=listbox]{max-height:220px;overflow:auto;overscroll-behavior:contain}
+.placeChoices [role=option]{cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;gap:6px}
+.placeChoices [role=option]:hover,.placeChoices [aria-selected=true]{background:#d2f5ef}
+.ops .placeChoices small{font-size:12px;color:#436472;padding:4px}
+@media(max-width:650px){.ops .approvalNotice button{width:100%}.ops .approvalNotice{gap:7px;font-size:15px}}
